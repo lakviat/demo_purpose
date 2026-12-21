@@ -8,8 +8,8 @@
   <meta name="robots" content="noindex">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
   <title>QA dashboard · demo_purpose</title>
-  <link rel="stylesheet" href="dashboard.css?v=3">
-  <script src="dashboard.js?v=3" defer></script>
+  <link rel="stylesheet" href="dashboard.css?v=4">
+  <script src="dashboard.js?v=4" defer></script>
 </head>
 <body>
   <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -38,6 +38,8 @@
           <button id="prev" class="round" aria-label="Previous day with results"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
           <select id="day" aria-label="Report date in Eastern time"></select>
           <button id="next" class="round" aria-label="Next day with results"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <button id="latest" class="link" aria-pressed="true"
+            title="Automatically follow the latest Smoke or Regression report">Latest</button>
         </div>
         <div class="selectors">
           <div id="suites" class="segment" role="group" aria-label="Workflow"></div>
@@ -59,7 +61,7 @@
           </div>
           <div class="total"><strong id="total"></strong><span>Tests run</span></div>
           <div class="context">
-            <h2 id="title"></h2>
+            <h2 id="title" aria-live="polite"></h2>
             <div class="meta">
               <svg aria-hidden="true"><use href="#branch_icon"/></svg>
               <span id="branch"></span>

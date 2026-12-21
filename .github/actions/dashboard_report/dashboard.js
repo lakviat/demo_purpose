@@ -13,9 +13,19 @@ const clock = new Intl.DateTimeFormat('en-US', {hour: 'numeric', minute: '2-digi
 const dateLabel = new Intl.DateTimeFormat('en-US', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'});
 
 let runs = [], dates = [], run, comparable, historyDays;
+let followingLatest = true;
 let filter = 'All', category = '', orderBy = '', direction = 1;
 const expanded = new Set();
 const testKey = test => test.key || test.name;
+const live = () => followingLatest && !expanded.size;
+
+// Keep the timeline in start order, but follow the last QA job to finish.
+function latestQA(results) {
+  const finish = r => Date.parse(r.completed_at || r.started_at);
+  return results.filter(r => r.suite === 'smoke' || r.suite === 'regression')
+    .sort((a, b) => finish(b) - finish(a) || Date.parse(b.started_at) - Date.parse(a.started_at)
+      || Number(b.id) - Number(a.id))[0];
+}
 
 function reportURL(selected, key) {
   const url = new URL(location.href);
@@ -29,7 +39,11 @@ function reportURL(selected, key) {
 
 function rememberSelection() {
   const index = Array.from(expanded).at(-1);
-  history.replaceState(null, '', reportURL(run, index !== undefined ? testKey(run.tests[index]) : null));
+  const url = reportURL(run, index !== undefined ? testKey(run.tests[index]) : null);
+  if (live()) url.searchParams.delete('run');
+  history.replaceState(null, '', url);
+  $('latest').setAttribute('aria-pressed', String(live()));
+  $('latest').title = live() ? 'Pause automatic updates on this run' : 'Follow the latest Smoke or Regression report';
 }
 
 // Escape all result text, including exceptions and test names, before inserting markup.
@@ -254,17 +268,21 @@ function table() {
   $('empty').hidden = visible.length > 0;
 }
 
-function selectRun(selected, key = null, updateURL = true) {
+function selectRun(selected, key = null, follow = false) {
+  const keepFilters = follow && live() && selected.id === run?.id && selected.download_url === run.download_url;
+  followingLatest = follow;
   run = selected;
   comparable = runs.filter(r => r.environment === run.environment && r.suite === run.suite && r.tag === run.tag);
   historyDays = collectHistory();
   expanded.clear();
   const index = key ? run.tests.findIndex(test => testKey(test) === key) : -1;
   if (index >= 0) expanded.add(index);
-  if (updateURL) rememberSelection();
+  rememberSelection();
   notice(key && index < 0 ? 'That scenario is unavailable in this run. Showing all tests.' : '');
-  filter = 'All';
-  category = orderBy = $('search').value = '';
+  if (!keepFilters) {
+    filter = 'All';
+    category = orderBy = $('search').value = '';
+  }
   controls();
   overview();
   filters();
@@ -285,6 +303,15 @@ $('day').onchange = event => chooseDate(event.target.value);
 $('prev').onclick = () => chooseDate(dates[dates.indexOf(run.date) + 1]);
 $('next').onclick = () => chooseDate(dates[dates.indexOf(run.date) - 1]);
 $('run').onchange = event => selectRun(runs.find(r => r.id === event.target.value));
+$('latest').onclick = () => {
+  if (live()) {
+    followingLatest = false;
+    rememberSelection();
+    return;
+  }
+  selectRun(latestQA(runs), null, true);
+  load(true);
+};
 $('search').oninput = table;
 $('history-mode').onchange = () => {
   historyDays = collectHistory();
@@ -399,22 +426,36 @@ function showLocation() {
   clearTimeout(refreshTimer);
   const params = new URLSearchParams(location.search);
   const id = params.get('run');
-  const requested = id ? runs.find(r => r.id === id) : runs[0];
+  followingLatest = !id;
+  const latest = latestQA(runs);
+  const requested = id ? runs.find(r => r.id === id) : latest;
+  $('latest').disabled = !latest;
   $('history-mode').value = params.get('history') === 'runs' ? 'runs' : 'days';
   if (requested) {
     attempts = 0;
-    selectRun(requested, params.get('test'), false);
+    selectRun(requested, params.get('test'), !id);
     return;
   }
   $('dashboard').hidden = true;
+  expanded.clear();
+  if (!id) {
+    notice('Waiting for the first Smoke or Regression report. ');
+    if (runs.length) {
+      const image = document.createElement('a');
+      image.href = reportURL(runs[0]);
+      image.textContent = 'View Build image';
+      $('notice').append(image);
+    }
+    return;
+  }
   document.title = 'Run unavailable · QA dashboard';
-  const retry = /^\d+$/.test(id) && attempts < 4;
+  const retry = /^\d+$/.test(id) && attempts < 20;
   notice(retry ? 'This report is not available yet. Checking again in 15 seconds. ' :
     'This report has not been published or has expired. ');
-  const latest = document.createElement('a');
-  latest.href = location.pathname;
-  latest.textContent = 'View latest report';
-  $('notice').append(latest);
+  const link = document.createElement('a');
+  link.href = location.pathname;
+  link.textContent = 'View latest report';
+  $('notice').append(link);
   if (retry) {
     attempts++;
     refreshTimer = setTimeout(load, 15000);
@@ -422,15 +463,25 @@ function showLocation() {
 }
 window.addEventListener('popstate', showLocation);
 
-async function load() {
+async function load(background = false) {
+  if ($('reload').disabled || (background && !live())) return;
   clearTimeout(refreshTimer);
   $('reload').disabled = true;
   try {
-    const response = await fetch('./runs.json', {cache: 'no-store'});
+    const response = await fetch('./runs.json', {cache: 'no-cache'});
     if (!response.ok) throw new Error('Could not load runs');
     const data = await response.json();
-    runs = data.runs;
-    for (const result of runs) {
+    // A user may have opened a recording or selected a historical run during the fetch.
+    if (background && !live()) return;
+    if (!data.runs?.length) throw new Error('No published runs');
+    // Unchanged reports need no redraw. A rerun can reuse its ID with a new artifact.
+    if (background && run && !$('dashboard').hidden && runs.length === data.runs.length &&
+        runs.every((r, i) => r.id === data.runs[i].id && r.completed_at === data.runs[i].completed_at &&
+          r.download_url === data.runs[i].download_url)) {
+      notice('');
+      return;
+    }
+    for (const result of data.runs) {
       // Only accept a same-run recording for the original, unsorted test position.
       result.tests.forEach((test, index) => {
         if (!/^\d+$/.test(result.id) || test.video_url !== `videos/${result.id}/${index + 1}.webm`) {
@@ -439,20 +490,22 @@ async function load() {
       });
       result.byKey = new Map(result.tests.map(t => [testKey(t), t]));
     }
+    runs = data.runs;
     dates = [...new Set(runs.map(r => r.date))].sort().reverse();
-    if (!runs.length) {
-      $('dashboard').hidden = true;
-      notice('No published results yet. Refresh after a workflow finishes.');
-      return;
-    }
     showLocation();
   } catch (error) {
     console.error(error);
+    if (background && !live()) return;
     notice($('dashboard').hidden ? 'Results could not be loaded. Please refresh to try again.' :
       'Refresh failed. Displaying previously loaded results.');
   } finally {
     $('reload').disabled = false;
   }
 }
-$('reload').onclick = load;
+$('reload').onclick = () => load();
+function refreshLatest() {
+  if (!document.hidden) load(true);
+}
+setInterval(refreshLatest, 30000);
+document.addEventListener('visibilitychange', refreshLatest);
 load();

@@ -108,7 +108,9 @@ For an unsharded run, substitute `results/local/allure_results` as the input.
 
 ## Dashboard report
 
-[Open the QA dashboard](https://lakviat.github.io/demo_purpose/) or use **Open dashboard** on an Actions summary to see that specific run. Choose a date, workflow, environment and run. Search, sort or filter the scenario list, then expand a row to inspect the steps and open its source, Allure report or download.
+[Open the QA dashboard](https://lakviat.github.io/demo_purpose/) to follow the most recently completed Smoke or Regression run. **Latest** checks for published results every 30 seconds while the tab is visible and when you return to it. Build image remains available in the workflow selector.
+
+Opening a link from an Actions summary or selecting a date, workflow, environment or run pins that report. Select **Latest** to resume automatic updates. Expanding a scenario in the live view pauses updates while you inspect the steps or play a recording. Close the scenario to resume.
 
 Use **Last 7 runs** to compare several executions on the same day. Open a scenario and select a run number to see its steps and elapsed time in that run. Copy the address bar to share the expanded scenario. Comparisons use the same workflow, profile, tag, source file and scenario name. A renamed test starts a new history. Failed scenarios include a suggested check based on the error category.
 

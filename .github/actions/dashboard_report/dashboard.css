@@ -57,7 +57,11 @@ h1 { font-size: clamp(25px, 3vw, 32px); line-height: 1.15; letter-spacing: -.045
 .link { padding: 8px 12px; gap: 6px; font-weight: 550; font-size: 13px; color: var(--ink); }
 .link:hover, .round:not(:disabled):hover, .runs:hover { background: #f7fbf4; text-decoration: none; border-color: #a8bfa6; }
 #notice { margin-top: 18px; color: var(--muted); }
-.date-row { gap: 7px; margin: 18px 0; }
+.date-row { gap: 7px; margin: 18px 0; flex-wrap: wrap; }
+#latest { margin-left: 6px; padding: 5px 10px; border-radius: 20px; font-size: 12px; }
+#latest::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #aab5a9; }
+#latest[aria-pressed=true] { color: var(--accent); background: #e1f2de; border-color: #bfdcbb; }
+#latest[aria-pressed=true]::before { background: #278340; }
 .round { width: 31px; height: 31px; border-radius: 50%; }
 #prev svg { transform: rotate(180deg); }
 #day { appearance: none; font-size: 17px; color: #415644; text-align: center; text-align-last: center; padding: 3px; }

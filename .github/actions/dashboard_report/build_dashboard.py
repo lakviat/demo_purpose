@@ -311,6 +311,7 @@ def report(run, recordings):
     started = run["run_started_at"] or run["created_at"]
     return {
         "id": run_id, "number": run["run_number"], "started_at": started, "trigger": triggers[run["event"]],
+        "completed_at": run.get("updated_at") or started,
         "date": datetime.fromisoformat(started).astimezone(eastern).date().isoformat(),
         "suite": workflows[run["path"]], "tag": tag, "environment": environment,
         "branch": "main", "sha": run["head_sha"], "duration": duration, "url": url,
