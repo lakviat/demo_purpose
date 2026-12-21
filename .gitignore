@@ -1,0 +1,25 @@
+# Local Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+.idea/
+.vscode/
+.DS_Store
+
+# Robot, browser, Pabot and Allure output
+results/
+output/
+output.xml
+report.html
+log.html
+*.png
+.browser/
+.pabotsuitenames
+pabot_results/
+allure-results/
+allure-report/
+*.sqlite*
+*.db
