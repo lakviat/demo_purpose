@@ -8,8 +8,8 @@
   <meta name="robots" content="noindex">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
   <title>QA dashboard · demo_purpose</title>
-  <link rel="stylesheet" href="dashboard.css">
-  <script src="dashboard.js" defer></script>
+  <link rel="stylesheet" href="dashboard.css?v=2">
+  <script src="dashboard.js?v=2" defer></script>
 </head>
 <body>
   <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -63,6 +63,7 @@
               <span id="branch"></span>
               <span id="sha"></span>
               <span id="duration"></span>
+              <span id="trigger"></span>
             </div>
           </div>
           <div id="links" class="links"></div>
@@ -82,10 +83,15 @@
           <thead>
             <tr>
               <th scope="col"><button data-sort="name">Test <span aria-hidden="true">↕</span></button></th>
-              <th scope="col">Details</th>
+              <th scope="col" id="details-heading">Details</th>
               <th scope="col">Status</th>
               <th scope="col"><button data-sort="duration">Duration <span aria-hidden="true">↕</span></button></th>
-              <th scope="col">Last 7 days</th>
+              <th scope="col">
+                <select id="history-mode" aria-label="History interval">
+                  <option value="days">Last 7 days</option>
+                  <option value="runs">Last 7 runs</option>
+                </select>
+              </th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
@@ -93,9 +99,9 @@
         <div id="empty" hidden>No matching tests. <button id="clear">Clear filters</button></div>
         <footer>
           <span id="count" role="status"></span>
-          <div class="key" aria-label="Seven-day history key">
+          <div class="key" aria-label="Test history key">
             <span class="pass">Passed</span><span class="fail">Failed</span>
-            <span class="skip">Skipped</span><span class="absent">No run</span>
+            <span class="skip">Skipped</span><span class="absent">No result</span>
           </div>
         </footer>
       </article>

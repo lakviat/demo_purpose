@@ -101,7 +101,7 @@ article {
 h2 { font-size: 18px; font-weight: 620; letter-spacing: -.025em; }
 .meta { font-size: 12px; color: var(--muted); gap: 7px; margin-top: 7px; flex-wrap: wrap; }
 #sha { font: 12px ui-monospace, Menlo, monospace; background: var(--soft); border-radius: 5px; padding: 2px 5px; }
-#duration { padding-left: 9px; border-left: 1px solid #d3dcd0; }
+#duration, #trigger:not(:empty) { padding-left: 9px; border-left: 1px solid #d3dcd0; }
 .links { margin-left: auto; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .links .link { font-size: 12px; padding: 8px 11px; white-space: nowrap; border-radius: 9px; }
 .links .link:last-child { color: var(--accent); background: #f1f7ec; }
@@ -148,11 +148,13 @@ th:first-child { width: 27%; border-radius: 8px 0 0 8px; }
 th:nth-child(3) { width: 12%; }
 th:nth-child(4) { width: 12%; }
 th:last-child { width: 143px; border-radius: 0 8px 8px 0; }
-th button { text-transform: inherit; letter-spacing: inherit; text-align: left; }
+th button, th select { text-transform: inherit; letter-spacing: inherit; text-align: left; }
+th select { max-width: 100%; }
 th[aria-sort] { color: var(--accent); }
 td { font-size: 13px; border-bottom: 1px solid #edf0eb; }
 .case { cursor: pointer; }
 .case:hover, .case.open { background: #f9fbf7; }
+.case.open { scroll-margin-top: 16px; }
 .case button.toggle { display: flex; align-items: flex-start; gap: 8px; text-align: left; font-weight: 600; width: 100%; }
 .toggle svg { margin-top: 2px; width: 13px; color: var(--muted); }
 .open .toggle svg { transform: rotate(90deg); }
@@ -169,10 +171,23 @@ button.day:hover { transform: scale(1.22); }
 .open td:first-child { border-left: 1px solid #90b38a; border-top-left-radius: 10px; }
 .open td:last-child { border-right: 1px solid #90b38a; border-top-right-radius: 10px; }
 .detail td { padding: 18px 32px 21px; border: 1px solid #90b38a; border-top: 0; border-radius: 0 0 10px 10px; }
-.detail dl { margin: 0; display: grid; grid-template-columns: 105px 1fr; gap: 10px; }
+.detail dl { margin: 0; display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; }
 dt { color: var(--muted); font-weight: 500; }
 dd { margin: 0; white-space: pre-wrap; }
-dd a { display: inline-block; margin-right: 16px; }
+.evidence { display: flex; flex-wrap: wrap; gap: 7px 19px; }
+.detail .link {
+  display: inline-flex; align-items: center; gap: 3px; color: var(--accent);
+  padding: 0; border: 0; box-shadow: none; background: transparent;
+}
+.detail .link:hover { text-decoration: underline; }
+.detail .link svg { width: 13px; height: 13px; }
+.source .link { font: 12px/1.6 ui-monospace, Menlo, monospace; max-width: 100%; }
+.compare { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.compare a { display: flex; align-items: center; gap: 6px; color: var(--fg); background: var(--bg);
+  padding: 5px 8px; font-size: 12px; border-radius: 6px; }
+.compare [aria-current] { outline: 1px solid currentColor; outline-offset: 1px; }
+.compare a::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--dot); }
+.compare small { font-size: 11px; font-weight: 450; }
 .detail h3 { margin: 18px 0 8px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 11px; text-transform: uppercase; letter-spacing: .085em; }
 .step { gap: 12px; padding: 5px 0; }
 .step .time { margin-left: auto; white-space: nowrap; }
@@ -194,8 +209,8 @@ footer { font-size: 12px; color: var(--muted); padding: 19px 6px 0; }
   .search input { flex: 1; }
   table, thead, tbody, .detail, .detail td { display: block; }
   thead tr { display: flex; align-items: center; justify-content: space-between; background: #e8eee3; border-radius: 8px; }
-  th:nth-child(2), th:nth-child(3), th:last-child { display: none; }
-  th:first-child, th:nth-child(4) { width: auto; background: none; }
+  th:nth-child(2), th:nth-child(3) { display: none; }
+  th:first-child, th:nth-child(4), th:last-child { width: auto; background: none; }
   .case { display: grid; grid-template-columns: 1fr auto; gap: 8px 14px; padding: 15px 10px; border-bottom: 1px solid var(--line); }
   .case td, .open td:first-child, .open td:last-child { border: none; padding: 0; }
   .case td:first-child { grid-row: 1; grid-column: 1; }
@@ -226,5 +241,6 @@ footer { font-size: 12px; color: var(--muted); padding: 19px 6px 0; }
   .detail dl { display: block; }
   dt { margin: 9px 0 4px; }
   .step { gap: 7px; }
+  th { padding-inline: 6px; font-size: 10px; letter-spacing: .04em; }
   .key { gap: 8px; font-size: 11px; }
 }

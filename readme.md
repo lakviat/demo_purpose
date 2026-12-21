@@ -74,6 +74,10 @@ For an unsharded run, substitute `results/local/allure_results` as the input.
 
 [Open the QA dashboard](https://lakviat.github.io/demo_purpose/) or use **Open dashboard** on an Actions summary to see that specific run. Choose a date, workflow, environment and run. Search, sort or filter the scenario list, then expand a row to inspect the steps and open its source, Allure report or download.
 
+Use **Last 7 runs** to compare several executions on the same day. Open a scenario and select a run number to see its steps and elapsed time in that run. Copy the address bar to share the expanded scenario. Comparisons use the same workflow, profile, tag, source file and scenario name. A renamed test starts a new history. Failed scenarios include a suggested check based on the error category.
+
+Publishing can take a minute after the tests finish. A link to an unpublished run checks again automatically and keeps the requested run separate from earlier results.
+
 The [dashboard workflow](.github/workflows/dashboard_report.yaml) refreshes after smoke, regression and image builds on main. It also runs on dashboard changes and supports manual refresh. The [dashboard code](.github/actions/dashboard_report) reads up to 64 completed runs from the previous 14 days, subject to artifact availability. Dates use Eastern time. The last seven days show the latest result per day for the selected profile and workflow. Empty squares mean no recorded result. Retry counts use recorded reruns only.
 
 GitHub Pages is public. The dashboard publishes source-verified scenario text, durations, statuses, links and general error categories. Raw execution logs, screenshots and request data stay out of the Pages site. Use only synthetic data in this public demo repository.

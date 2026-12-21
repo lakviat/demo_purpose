@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import xml.etree.ElementTree as ET
 import zipfile
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from itertools import islice
@@ -21,6 +22,7 @@ assets = Path(__file__).resolve().parent
 root = assets.parents[2]
 eastern = ZoneInfo("America/New_York")
 workflows = {f".github/workflows/{name}.yml": name for name in ("smoke", "regression", "build_image")}
+triggers = {"schedule": "Scheduled", "workflow_dispatch": "Manual", "push": "Push"}
 max_bytes = 32 * 1024 * 1024
 
 
@@ -44,7 +46,7 @@ def recent_runs():
             if datetime.fromisoformat(run["created_at"]) < cutoff:
                 return
             if (run["path"] in workflows and run["head_branch"] == "main"
-                    and run["event"] in {"schedule", "workflow_dispatch", "push"}
+                    and run["event"] in triggers
                     and run["status"] == "completed"
                     and run["conclusion"] in {"success", "failure"}
                     and (run.get("head_repository") or {}).get("full_name") == os.environ["GITHUB_REPOSITORY"]):
@@ -82,18 +84,25 @@ def classify(message):
     """Recognize common signals without exposing stack traces or payloads."""
     text = message.lower()
     if "browsertype.launch" in text and "timeout" in text:
-        return "Timeout", "The browser did not launch within the configured time limit."
+        return ("Timeout", "The browser did not launch within the configured time limit.",
+                "Verify the configured browser starts headlessly, then retry with one worker to isolate startup delays.")
     if "timeout" in text or "timed out" in text:
-        return "Timeout", "The test or action exceeded its time limit."
+        return ("Timeout", "The test or action exceeded its time limit.",
+                "Compare the step durations with the test deadline. Check slow setup and waits before increasing it.")
     if "playwright process exited" in text:
-        return "Browser", "Playwright exited before the browser connection was ready."
+        return ("Browser", "Playwright exited before the browser connection was ready.",
+                "Check the Playwright process log for missing runtime libraries in the runner or container.")
     if any(word in text for word in ("browser", "playwright", "webdriver", "locator")):
-        return "Browser", "A browser operation failed. Check the failing step in the run log."
+        return ("Browser", "A browser operation failed.",
+                "Check the failing action and page state in the Robot log. Verify the locator still matches the intended element.")
     if any(word in text for word in ("connection", "permission", "module", "import", "not found")):
-        return "Environment", "A connection, permission or dependency error prevented execution."
+        return ("Environment", "A connection, permission or dependency error prevented execution.",
+                "Review the first setup error. Verify the selected environment, installed dependencies and service access.")
     if any(word in text for word in ("assert", "expected", "!=", "should", "does not contain")):
-        return "Assertion", "The observed result did not match the expected value."
-    return "Other", "Open the run log for the original failure details."
+        return ("Assertion", "The observed result did not match the expected value.",
+                "Compare the expected and observed values in the Robot log, then check the fixture data for this run.")
+    return ("Other", "The scenario failed without a recognized error pattern.",
+            "Open the first failed step in the Robot log and compare it with the last passing run.")
 
 
 def outcome(node):
@@ -123,17 +132,21 @@ def scenario(test, source, blob_url, index):
     result = outcome(test)
     message = test.findtext("status", "")
     failed = result["status"] == "FAIL"
-    category, error = classify(message) if failed else ("", "")
+    category, error, guidance = classify(message) if failed else ("", "", "")
     retry = "has been re-executed and results merged" in message and 'Old status:</span> <span class="fail">' in message
-    line = int(test.get("line", 1))
+    line = int(test.get("line", 0))
+    if not source or line < 1:
+        line = None
     return {
         **result,
         "name": published(test.get("name"), f"Scenario {index}"),
         "doc": published(test.findtext("doc")),
         "category": category,
         "error": error,
+        "guidance": guidance,
         "failed_at": next((step["name"] for step in steps if step["status"] == "FAIL"), ""),
-        "source_url": f"{blob_url}#L{line}" if source else None,
+        "line": line,
+        "source_url": f"{blob_url}#L{line}" if line else blob_url,
         "steps": steps,
         "retried": result["status"] == "PASS" and retry,
     }
@@ -141,14 +154,21 @@ def scenario(test, source, blob_url, index):
 
 def parse_results(xml, repo_url, sha):
     tests, starts, ends = [], [], []
+    occurrences = Counter()
     for suite in xml.iter("suite"):
         if not suite.findall("test"):
             continue
         source_path = "/" + suite.get("source", "").replace("\\", "/")
         path = "tests/" + source_path.rsplit("/tests/", 1)[-1]
         source = public_source(sha, path)
+        blob_url = f"{repo_url}/blob/{sha}/{path}" if source else None
         for test in suite.findall("test"):
-            entry = scenario(test, source, f"{repo_url}/blob/{sha}/{path}", len(tests) + 1)
+            entry = scenario(test, source, blob_url, len(tests) + 1)
+            entry["source_path"] = path if source else None
+            # Line numbers change between commits. Separate duplicates by occurrence.
+            identity = f"{path if source else ''}::{entry['name']}"
+            occurrences[identity] += 1
+            entry["key"] = f"{identity}::{occurrences[identity]}"
             start = datetime.fromisoformat(test.find("status").get("start"))
             starts.append(start)
             ends.append(start + timedelta(seconds=entry["duration"]))
@@ -178,7 +198,7 @@ def report(run):
     tests, duration = parse_results(robot_xml(files[name]), repo_url, run["head_sha"])
     started = run["run_started_at"] or run["created_at"]
     return {
-        "id": run_id, "number": run["run_number"], "started_at": started,
+        "id": run_id, "number": run["run_number"], "started_at": started, "trigger": triggers[run["event"]],
         "date": datetime.fromisoformat(started).astimezone(eastern).date().isoformat(),
         "suite": workflows[run["path"]], "tag": tag, "environment": environment,
         "branch": "main", "sha": run["head_sha"], "duration": duration, "url": url,
