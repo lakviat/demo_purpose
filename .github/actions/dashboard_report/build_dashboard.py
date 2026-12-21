@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
@@ -23,17 +24,26 @@ root = assets.parents[2]
 eastern = ZoneInfo("America/New_York")
 workflows = {f".github/workflows/{name}.yml": name for name in ("smoke", "regression", "build_image")}
 triggers = {"schedule": "Scheduled", "workflow_dispatch": "Manual", "push": "Push"}
-max_bytes = 32 * 1024 * 1024
+mib = 1024 * 1024
+max_archive = 128 * mib
+public_suites = {"tests/nmirovich_demo.robot", "tests/demo_purposes.robot"}
+video_name = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-attachment\.webm")
+bad_member = (KeyError, ValueError, RuntimeError, zipfile.BadZipFile, zlib.error, EOFError)
+demo_steps = {
+    "And the portfolio heading matches the demonstration expectation",
+    "And the archive heading matches the demonstration expectation",
+}
 
 
 def github(endpoint, *, archive=False):
     repo = os.environ["GITHUB_REPOSITORY"]
+    limit = max_archive if archive else 32 * mib
     request = Request(f"https://api.github.com/repos/{repo}/actions/{endpoint}")
     # Artifact downloads redirect to a signed storage URL. Never forward the token.
     request.add_unredirected_header("Authorization", f"Bearer {os.environ['GH_TOKEN']}")
     with urlopen(request, timeout=30) as response:
-        data = response.read(max_bytes + 1)
-    if len(data) > max_bytes:
+        data = response.read(limit + 1)
+    if len(data) > limit:
         raise ValueError("Response exceeds size limit")
     return data if archive else json.loads(data)
 
@@ -55,16 +65,64 @@ def recent_runs():
             return
 
 
-def robot_xml(artifact):
-    data = github(f"artifacts/{artifact['id']}/zip", archive=True)
-    with zipfile.ZipFile(io.BytesIO(data)) as bundle:
-        # Never extract an uploaded archive or load arbitrary files inside it.
-        if bundle.getinfo("output.xml").file_size > max_bytes:
-            raise ValueError("Robot result exceeds size limit")
-        xml = bundle.read("output.xml").decode("utf-8")
+def read_member(bundle, name, limit):
+    """Read one exact, unambiguous ZIP member without extracting any paths."""
+    info = bundle.getinfo(name)
+    if info.orig_filename != name or info.file_size > limit or bundle.namelist().count(name) != 1:
+        raise ValueError("Oversized or ambiguous ZIP member")
+    with bundle.open(info) as stream:
+        data = stream.read(limit + 1)
+    if len(data) != info.file_size:
+        raise ValueError("Incorrect ZIP member size")
+    return data
+
+
+def robot_xml(bundle):
+    xml = read_member(bundle, "output.xml", 32 * mib).decode("utf-8")
     if "<!DOCTYPE" in xml:
         raise ValueError("Unexpected XML document type")
     return ET.fromstring(xml)
+
+
+class Recordings:
+    """Give the newest runs priority. Older results still work without video."""
+
+    def __init__(self, output):
+        self.output = output
+        self.remaining = 384 * mib
+
+    def publish(self, bundle, run_id, sha, tests):
+        if "videos.json" not in bundle.namelist() or not self.remaining:
+            return
+        try:
+            manifest = json.loads(read_member(bundle, "videos.json", 128 * 1024))
+        except bad_member:
+            print(f"::warning::Invalid recording manifest for run {run_id}")
+            return
+        if not isinstance(manifest, dict):
+            return
+        names = Counter(test["name"] for test in tests)
+        for index, test in enumerate(tests, 1):
+            name, path = test["name"], test["source_path"]
+            filename = manifest.get(name)
+            if (path not in public_suites or names[name] != 1
+                    or not isinstance(filename, str) or not video_name.fullmatch(filename)
+                    or name not in public_source(sha, path).splitlines()):
+                continue
+            try:
+                data = read_member(bundle, f"allure_results/{filename}", min(16 * mib, self.remaining))
+            except bad_member:
+                print(f"::warning::Skipping recording {index} in run {run_id}")
+                continue
+            # EBML header and WebM document type, excluding other Matroska files.
+            if not data.startswith(b"\x1a\x45\xdf\xa3") or b"\x42\x82\x84webm" not in data[:128]:
+                continue
+            relative = f"videos/{int(run_id)}/{index}.webm"
+            target = self.output / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            self.remaining -= len(data)
+            test["video_url"] = relative
 
 
 @lru_cache(maxsize=128)
@@ -80,9 +138,14 @@ def public_source(sha, path):
     return result.stdout if result.returncode == 0 else ""
 
 
-def classify(message):
+def classify(message, demo_assertion=False):
     """Recognize common signals without exposing stack traces or payloads."""
     text = message.lower()
+    plain = text.removeprefix("*html* test added from merged output.<hr>").strip()
+    if (demo_assertion and plain.startswith("intentional demo failure")
+            and "teardown failed" not in plain and "multiple failures" not in plain):
+        return ("Demo assertion", "This scenario deliberately checked an incorrect heading.",
+                "Compare the expected and actual heading in the Robot log or Allure. Turn off demo failures for a clean run.")
     if "browsertype.launch" in text and "timeout" in text:
         return ("Timeout", "The browser did not launch within the configured time limit.",
                 "Verify the configured browser starts headlessly, then retry with one worker to isolate startup delays.")
@@ -118,7 +181,7 @@ def outcome(node):
     return {"status": state, "duration": elapsed}
 
 
-def scenario(test, source, blob_url, index):
+def scenario(test, source, path, blob_url, index):
     def published(value, fallback=""):
         return value[:300] if value and value in source else fallback
 
@@ -132,7 +195,13 @@ def scenario(test, source, blob_url, index):
     result = outcome(test)
     message = test.findtext("status", "")
     failed = result["status"] == "FAIL"
-    category, error, guidance = classify(message) if failed else ("", "", "")
+    failed_steps = [step["name"] for step in steps if step["status"] == "FAIL"]
+    demo_assertion = (path == "tests/nmirovich_demo.robot" and len(failed_steps) == 1
+                      and failed_steps[0] in demo_steps)
+    category, error, guidance = classify(message, demo_assertion) if failed else ("", "", "")
+    if category == "Demo assertion":
+        expected, actual = ("My Portfolio", "Portfolio") if "portfolio" in failed_steps[0] else ("Writing Archive", "Archives")
+        error = f'Intentional demo failure. Expected "{expected}", saw "{actual}".'
     retry = "has been re-executed and results merged" in message and 'Old status:</span> <span class="fail">' in message
     line = int(test.get("line", 0))
     if not source or line < 1:
@@ -144,9 +213,10 @@ def scenario(test, source, blob_url, index):
         "category": category,
         "error": error,
         "guidance": guidance,
-        "failed_at": next((step["name"] for step in steps if step["status"] == "FAIL"), ""),
+        "failed_at": failed_steps[0] if failed_steps else "",
         "line": line,
         "source_url": f"{blob_url}#L{line}" if line else blob_url,
+        "video_url": None,
         "steps": steps,
         "retried": result["status"] == "PASS" and retry,
     }
@@ -163,7 +233,7 @@ def parse_results(xml, repo_url, sha):
         source = public_source(sha, path)
         blob_url = f"{repo_url}/blob/{sha}/{path}" if source else None
         for test in suite.findall("test"):
-            entry = scenario(test, source, blob_url, len(tests) + 1)
+            entry = scenario(test, source, path if source else None, blob_url, len(tests) + 1)
             entry["source_path"] = path if source else None
             # Line numbers change between commits. Separate duplicates by occurrence.
             identity = f"{path if source else ''}::{entry['name']}"
@@ -178,7 +248,7 @@ def parse_results(xml, repo_url, sha):
     return tests, (max(ends) - min(starts)).total_seconds()
 
 
-def report(run):
+def report(run, recordings):
     run_id = str(run["id"])
     repo_url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}"
     url = f"{repo_url}/actions/runs/{run_id}"
@@ -195,7 +265,13 @@ def report(run):
             return None
     else:
         return None
-    tests, duration = parse_results(robot_xml(files[name]), repo_url, run["head_sha"])
+    artifact = files[name]
+    if artifact.get("size_in_bytes", 0) > max_archive:
+        raise ValueError("Oversized report ZIP")
+    data = github(f"artifacts/{artifact['id']}/zip", archive=True)
+    with zipfile.ZipFile(io.BytesIO(data)) as bundle:
+        tests, duration = parse_results(robot_xml(bundle), repo_url, run["head_sha"])
+        recordings.publish(bundle, run_id, run["head_sha"], tests)
     started = run["run_started_at"] or run["created_at"]
     return {
         "id": run_id, "number": run["run_number"], "started_at": started, "trigger": triggers[run["event"]],
@@ -211,13 +287,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     output = parser.parse_args().output
+    recordings = Recordings(output)
     runs = []
     for run in islice(recent_runs(), 64):
         try:
-            entry = report(run)
+            entry = report(run, recordings)
             if entry:
                 runs.append(entry)
-        except (OSError, ValueError, KeyError, TypeError, OverflowError, ET.ParseError, zipfile.BadZipFile) as exc:
+        except bad_member + (OSError, TypeError, OverflowError, ET.ParseError) as exc:
             print(f"::warning::Skipping run {run['id']} ({type(exc).__name__})")
     if not runs:
         raise SystemExit("No readable Robot reports available. Preserving the previous site.")

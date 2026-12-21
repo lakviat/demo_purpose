@@ -2,7 +2,9 @@
 
 import argparse
 import html
+import json
 import os
+from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 from robot.api import ExecutionResult
@@ -70,6 +72,13 @@ def summary(args):
     ]
     if buttons:
         lines.extend(["<table><tr>" + "".join(buttons) + "</tr></table>", ""])
+    manifest = Path(args.output).with_name("videos.json")
+    if manifest.is_file():
+        videos = json.loads(manifest.read_text(encoding="utf-8"))
+        if videos:
+            lines.extend([f"🎬 **{len(videos)} recordings** · Select Play on a dashboard row or open the Browser recording attachment in Allure.", ""])
+    if any("Intentional demo failure" in t.message for t in tests if t.failed):
+        lines.extend(["> A heading assertion failed intentionally for this demo. Clear the demo checkbox to run the normal checks.", ""])
 
     lines.extend([
         "### Scenarios",

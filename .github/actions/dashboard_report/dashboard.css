@@ -109,8 +109,9 @@ h2 { font-size: 18px; font-weight: 620; letter-spacing: -.025em; }
 .links svg { width: 14px; height: 14px; }
 
 .tools, footer { gap: 14px; flex-wrap: wrap; }
-#statuses { background: var(--soft); box-shadow: none; border-color: transparent; }
+#statuses { background: var(--soft); box-shadow: none; border-color: transparent; flex-wrap: wrap; }
 #statuses button { padding: 7px 11px; font-size: 12px; }
+#statuses svg { width: 14px; height: 14px; vertical-align: -3px; margin-right: 5px; }
 #statuses button:hover, #statuses button[aria-pressed=true] { background: white; box-shadow: var(--shadow); }
 #statuses b { margin-left: 3px; background: transparent; color: var(--muted); font-size: 12px; padding: 0 2px; }
 #statuses [aria-pressed=true] b { color: var(--accent); }
@@ -158,7 +159,14 @@ td { font-size: 13px; border-bottom: 1px solid #edf0eb; }
 .case button.toggle { display: flex; align-items: flex-start; gap: 8px; text-align: left; font-weight: 600; width: 100%; }
 .toggle svg { margin-top: 2px; width: 13px; color: var(--muted); }
 .open .toggle svg { transform: rotate(90deg); }
+.description { display: flex; align-items: center; gap: 12px; }
 .snippet { color: #536054; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.play {
+  display: inline-flex; align-items: center; flex: none; margin-left: auto; gap: 5px;
+  color: var(--accent); font-size: 12px; font-weight: 600;
+  padding: 7px 10px; background: #f3f9ef; border: 1px solid #d6e8cd; border-radius: 9px;
+}
+.play:hover, .play:focus-visible { color: white; background: var(--accent); }
 .error { font: 12px/1.6 ui-monospace, Menlo, monospace; color: #742921; white-space: pre-wrap; }
 .badge { color: var(--fg); background: var(--bg); font-size: 11.5px; border-radius: 6px; padding: 4px 7px; font-weight: 600; display: inline-block; }
 .category { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
@@ -181,6 +189,17 @@ dd { margin: 0; white-space: pre-wrap; }
 }
 .detail .link:hover { text-decoration: underline; }
 .detail .link svg { width: 13px; height: 13px; }
+.recording { width: min(100%, 780px); margin: 0 auto 20px; }
+.recording figcaption, .recording strong { display: flex; align-items: center; gap: 6px; }
+.recording figcaption { margin-bottom: 7px; gap: 6px 20px; flex-wrap: wrap; }
+.recording strong { margin-right: auto; }
+.recording .link { min-height: 32px; }
+.recording video {
+  width: 100%; max-height: 62vh; aspect-ratio: 16 / 9; object-fit: contain;
+  display: block; border-radius: 10px; background: #142319;
+}
+.recording video:fullscreen { max-height: none; border-radius: 0; background: black; }
+.recording p:not(:empty) { color: #8b332d; margin-top: 8px; }
 .source .link { font: 12px/1.6 ui-monospace, Menlo, monospace; max-width: 100%; }
 .compare { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .compare a { display: flex; align-items: center; gap: 6px; color: var(--fg); background: var(--bg);
@@ -236,8 +255,11 @@ footer { font-size: 12px; color: var(--muted); padding: 19px 6px 0; }
   .links { gap: 6px; }
   .links .link { padding: 7px; font-size: 11.5px; gap: 2px; flex: auto; }
   .meta { margin-top: 4px; }
-  #statuses { flex-wrap: wrap; }
   #statuses button { padding: 8px 4px; font-size: 11.5px; }
+  .play { min-height: 38px; }
+  .recording figcaption { gap: 4px 14px; }
+  .recording .link { font-size: 12px; }
+  .recording strong { flex-basis: 100%; }
   .detail dl { display: block; }
   dt { margin: 9px 0 4px; }
   .step { gap: 7px; }

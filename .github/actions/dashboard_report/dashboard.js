@@ -5,7 +5,10 @@ const workflows = {smoke: 'Smoke', regression: 'Regression', build_image: 'Build
 const profiles = {dev: 'Dev', testing: 'Testing', staging: 'Staging'};
 const labels = {PASS: 'Passed', FAIL: 'Failed', SKIP: 'Skipped', 'NOT RUN': 'Not run'};
 const classes = {PASS: 'pass', FAIL: 'fail', SKIP: 'skip'};
-const colors = {Browser: '#a8342f', Assertion: '#187795', Environment: '#665590', Timeout: '#b87820', Other: '#858d86'};
+const colors = {
+  Browser: '#a8342f', Assertion: '#187795', 'Demo assertion': '#aa4578',
+  Environment: '#665590', Timeout: '#b87820', Other: '#858d86'
+};
 const clock = new Intl.DateTimeFormat('en-US', {hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York'});
 const dateLabel = new Intl.DateTimeFormat('en-US', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'});
 
@@ -103,6 +106,7 @@ function overview() {
 }
 
 function statusMatch(test, key) {
+  if (key === 'Video') return Boolean(test.video_url);
   return key === 'All' || (key === 'Retry' ? test.retried && test.status === 'PASS' : test.status === key);
 }
 
@@ -110,6 +114,7 @@ function filters() {
   const keys = {All: 'All', FAIL: 'Failing', PASS: 'Passed', SKIP: 'Skipped'};
   if (run.tests.some(t => t.status === 'NOT RUN')) keys['NOT RUN'] = 'Not run';
   if (run.tests.some(t => statusMatch(t, 'Retry'))) keys.Retry = 'Passed on retry';
+  if (run.tests.some(t => t.video_url)) keys.Video = `${icon('camera')}Videos`;
   $('statuses').innerHTML = Object.entries(keys).map(([key, label]) => {
     const count = run.tests.filter(test => statusMatch(test, key)).length;
     return `<button data-value="${key}" aria-pressed="${key === filter}">${label} <b>${count}</b></button>`;
@@ -176,13 +181,28 @@ function comparison(test) {
   return `<dt>Compare runs</dt><dd class="compare">${items.join('')}</dd>`;
 }
 
+function recording(test) {
+  if (!test.video_url) return '';
+  const filename = test.video_url.replace('videos/', 'run_').replace('/', '_test_');
+  return `<figure class="recording">
+    <figcaption>
+      <strong>${icon('camera')}Test video</strong>
+      <button class="link replay">${icon('refresh')}Replay</button>
+      <a class="link" href="${test.video_url}" download="${filename}">Download video${icon('down')}</a>
+    </figcaption>
+    <video controls playsinline preload="none" tabindex="0"
+      aria-label="Recording of ${esc(test.name)}" src="${test.video_url}"></video>
+    <p role="status"></p>
+  </figure>`;
+}
+
 function details(test) {
   const links = link(run.url, 'GitHub run') + link(run.allure_url, 'Allure') +
     link(run.download_url, 'Download reports', 'down');
   const source = link(test.source_url, (test.source_path || 'Test file') + (test.line ? `:${test.line}` : ''));
   const entry = (label, value, style = '') => value ?
     `<dt>${label}</dt><dd class="${style}">${esc(value)}</dd>` : '';
-  return `<td colspan="5"><dl>
+  return `<td colspan="5">${recording(test)}<dl>
     ${entry('Expected', test.doc)}
     ${entry('Failed at', test.failed_at)}
     ${entry('What happened', test.error, 'error')}
@@ -220,7 +240,11 @@ function table() {
     const open = expanded.has(index);
     return `<tr class="case${open ? ' open' : ''}" data-test="${index}">
       <td><button class="toggle" aria-expanded="${open}" aria-controls="detail-${index}">${icon('arrow')}<span>${esc(test.name)}</span></button></td>
-      <td><span class="snippet${test.error ? ' error' : ''}">${esc(test.error || test.doc || '—')}</span></td>
+      <td><div class="description">
+        <span class="snippet${test.error ? ' error' : ''}">${esc(test.error || test.doc || '—')}</span>
+        ${test.video_url ? `<button class="play" aria-label="Play video for ${esc(test.name)}"
+          aria-controls="detail-${index}">${icon('play')}Play</button>` : ''}
+      </div></td>
       <td>${badge(test.status)}${test.category ? `<span class="category">${esc(test.category)}</span>` : ''}</td>
       <td class="time">${elapsed(test.duration)}</td>
       <td><div class="history">${historyCells(test)}</div></td>
@@ -311,30 +335,61 @@ for (const button of document.querySelectorAll('[data-sort]')) {
     table();
   };
 }
+function playVideo(video) {
+  video.scrollIntoView({block: 'center'});
+  video.focus({preventScroll: true});
+  if (video.readyState) video.currentTime = 0;
+  video.play().catch(error => {
+    if (error.name !== 'AbortError' && !video.error) {
+      video.nextElementSibling.textContent = 'Use the player controls to start the video.';
+    }
+  });
+}
+
+// Media events do not bubble. Listen on the table in the capture phase.
+$('rows').addEventListener('play', ({target}) => {
+  target.nextElementSibling.textContent = '';
+  for (const other of $('rows').querySelectorAll('video')) {
+    if (other !== target && !other.paused) other.pause();
+  }
+}, true);
+$('rows').addEventListener('error', ({target}) => {
+  if (target.matches('video')) {
+    target.nextElementSibling.textContent = 'Video unavailable. Check the reports for this run.';
+  }
+}, true);
+
 $('rows').onclick = event => {
   const anchor = event.target.closest('a');
   if (anchor) {
-    if (anchor.origin !== location.origin || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (anchor.hasAttribute('download') || anchor.origin !== location.origin ||
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     history.pushState(null, '', anchor.href);
     showLocation();
     return;
   }
+  const replay = event.target.closest('.replay');
+  if (replay) return playVideo(replay.closest('figure').querySelector('video'));
   const row = event.target.closest('[data-test]');
-  if (!row || window.getSelection()?.toString()) return;
+  const play = event.target.closest('.play');
+  if (!row || (!play && window.getSelection()?.toString())) return;
   const index = Number(row.dataset.test);
   const detail = row.nextElementSibling;
-  const open = detail.hidden;
+  const open = detail.hidden || Boolean(play);
+  expanded.delete(index);
   if (open) {
     expanded.add(index);
-    detail.innerHTML = details(run.tests[index]);
+    if (detail.hidden) detail.innerHTML = details(run.tests[index]);
   } else {
-    expanded.delete(index);
+    detail.querySelector('video')?.pause();
+    detail.replaceChildren();
   }
   detail.hidden = !open;
   row.classList.toggle('open', open);
-  row.querySelector('button').setAttribute('aria-expanded', String(open));
+  row.querySelector('.toggle').setAttribute('aria-expanded', String(open));
   rememberSelection();
+  if (play) playVideo(detail.querySelector('video'));
 };
 
 // A workflow summary can be opened while Pages is still deploying. Keep a
@@ -375,7 +430,15 @@ async function load() {
     if (!response.ok) throw new Error('Could not load runs');
     const data = await response.json();
     runs = data.runs;
-    for (const result of runs) result.byKey = new Map(result.tests.map(t => [testKey(t), t]));
+    for (const result of runs) {
+      // Only accept a same-run recording for the original, unsorted test position.
+      result.tests.forEach((test, index) => {
+        if (!/^\d+$/.test(result.id) || test.video_url !== `videos/${result.id}/${index + 1}.webm`) {
+          test.video_url = null;
+        }
+      });
+      result.byKey = new Map(result.tests.map(t => [testKey(t), t]));
+    }
     dates = [...new Set(runs.map(r => r.date))].sort().reverse();
     if (!runs.length) {
       $('dashboard').hidden = true;

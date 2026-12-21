@@ -18,6 +18,7 @@ log.html
 *.png
 .browser/
 .pabotsuitenames
+playwright-log.txt
 pabot_results/
 allure-results/
 allure-report/

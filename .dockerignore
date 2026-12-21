@@ -6,5 +6,6 @@
 !fixtures/
 !libraries/
 !scripts/
+!.github/actions/dashboard_report/recordings.py
 **/__pycache__/
 **/*.pyc

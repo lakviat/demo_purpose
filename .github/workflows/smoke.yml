@@ -13,8 +13,12 @@ on:
       test_path:
         description: Suite directory or .robot file under tests/
         type: string
-        default: tests/
+        default: tests/nmirovich_demo.robot
         required: true
+      demo_failures:
+        description: Demonstrate a failed heading check on nmirovich.info
+        type: boolean
+        default: true
       processes:
         description: Pabot workers per shard
         type: choice
@@ -35,3 +39,4 @@ jobs:
       environment: ${{ inputs.environment || 'testing' }}
       test_path: ${{ inputs.test_path || 'tests/' }}
       processes: ${{ inputs.processes || '2' }}
+      demo_failures: ${{ inputs.demo_failures || false }}

@@ -13,8 +13,12 @@ on:
       test_path:
         description: Suite directory or .robot file under tests/
         type: string
-        default: tests/
+        default: tests/nmirovich_demo.robot
         required: true
+      demo_failures:
+        description: Demonstrate a failed heading check on nmirovich.info
+        type: boolean
+        default: true
       processes:
         description: Pabot workers per shard
         type: choice
@@ -38,6 +42,9 @@ on:
       processes:
         type: string
         required: true
+      demo_failures:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -47,6 +54,7 @@ env:
   TAG: ${{ inputs.tag || 'regression' }}
   TEST_PATH: ${{ inputs.test_path || 'tests/' }}
   PROCESSES: ${{ inputs.processes || '2' }}
+  DEMO_FAILURES: ${{ inputs.demo_failures || false }}
 
 jobs:
   execute:
@@ -67,10 +75,16 @@ jobs:
         run: |
           python -m pip install -r requirements.txt
           python -m pip check
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install --no-install-recommends -y ffmpeg
+          fi
       - name: Run selected scenarios
         run: |
+          options=(--video)
+          if [[ "$DEMO_FAILURES" == "true" ]]; then options+=(--demo-failures); fi
           python scripts/run_tests.py --environment "$ENVIRONMENT" --tag "$TAG" \
-            --test-path "$TEST_PATH" --processes "$PROCESSES" --shard "${{ matrix.shard }}/2"
+            --test-path "$TEST_PATH" --processes "$PROCESSES" --shard "${{ matrix.shard }}/2" "${options[@]}"
       - name: Keep shard diagnostics even if tests fail
         if: always()
         uses: actions/upload-artifact@v7
