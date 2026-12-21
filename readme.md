@@ -14,7 +14,7 @@ Select **Run workflow** on Smoke or Regression. Manual runs default to the websi
 | Website with the checkbox off | 5 checks | 15 checks |
 | Both files under `tests/` | 10 checks | 20 checks |
 
-The two heading tests verify the real heading first. The extra demo assertion deliberately expects “My Portfolio” or “Writing Archive”. Uncheck the option for a normal run. Scheduled runs exercise both files without intentional failures. The image workflow uses the five self-contained shop cases.
+The two heading tests verify the real heading first. The extra demo assertion deliberately expects “My Portfolio” or “Writing Archive”. Uncheck the option for a normal run. Automatic runs leave these demo failures off.
 
 Smoke, Regression and Build image use `--report-only`. A green workflow means the run completed and produced its reports. Check the Actions summary, Robot, Allure or the dashboard for failed tests. Runner errors, missing results and report generation failures still fail the workflow. Local commands return a failing status for failed tests unless you add `--report-only`.
 
@@ -113,7 +113,9 @@ The [dashboard workflow](.github/workflows/dashboard_report.yaml) refreshes afte
 
 ## GitHub Actions
 
-Select a workflow above, then **Run workflow** on `main`. All three are scheduled daily at **9 a.m. America/New_York** with the testing profile. The two test workflows accept a profile, test path and worker count. Use a selection with at least two cases for two shards. To run a single scenario, use the local commands above.
+Every merge or direct push to `main` starts **Smoke**, **Regression** and **Build image** in parallel. All three also run daily at **9 a.m. America/New_York**. These automatic runs use the `testing` profile. Smoke and Regression select their respective tags across both files under `tests/`. Build image runs the five shop smoke tests inside Docker.
+
+For a manual run, select a workflow above and choose **Run workflow** on `main`. The two test workflows accept a profile, test path and worker count. Use a selection with at least two cases for two shards. To run a single scenario, use the local commands above.
 
 The run summary shows totals, pass rate excluding skips, elapsed time, individual results and links. Sign in to GitHub to open the single-file Allure artifact or download the full ZIP. Extract the ZIP before opening `report.html`, `log.html` or `allure.html`. Combined reports are kept for 14 days. Shard diagnostics are kept for seven days, including when tests fail.
 

@@ -1,6 +1,8 @@
 name: Build image
 run-name: Build image · ${{ inputs.environment || 'testing' }} · ${{ inputs.tag || 'smoke' }}
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       environment:

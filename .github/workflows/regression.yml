@@ -2,6 +2,8 @@ name: Regression
 run-name: Regression · ${{ inputs.environment || 'testing' }}
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       environment:

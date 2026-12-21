@@ -47,7 +47,7 @@ def summary(args):
         last = max(test.end_time for test in tests)
         elapsed = (last - first).total_seconds()
     event = os.getenv("GITHUB_EVENT_NAME", "Local")
-    trigger = {"schedule": "Scheduled", "workflow_dispatch": "Manual"}.get(event, event)
+    trigger = {"push": "Push", "schedule": "Scheduled", "workflow_dispatch": "Manual"}.get(event, event)
     branch = os.getenv("GITHUB_REF_NAME")
     run = f"{cell(trigger)} run" + (f" · {cell(branch)}" if branch else "")
     shard_label = "shard" if args.shards == 1 else "shards"
