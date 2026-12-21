@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <title>QA dashboard · demo_purpose</title>
+  <link rel="stylesheet" href="dashboard.css">
+  <script src="dashboard.js" defer></script>
+</head>
+<body>
+  <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="out" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 5v6h-6m6 0a8 8 0 1 0-2 6"/></symbol>
+    <symbol id="find" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="branch_icon" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M6 8v8m0 0c0-6 12-1 12-8"/></symbol>
+  </svg>
+  <main>
+    <header class="mast">
+      <div>
+        <div class="project">demo_purpose</div>
+        <h1>QA dashboard</h1>
+      </div>
+      <button class="link" id="reload"><svg aria-hidden="true"><use href="#refresh"/></svg>Refresh</button>
+    </header>
+    <div id="notice" role="status">Loading test results…</div>
+
+    <section id="dashboard" hidden>
+      <nav aria-label="Run selection">
+        <div class="date-row">
+          <button id="prev" class="round" aria-label="Previous day with results"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <select id="day" aria-label="Report date in Eastern time"></select>
+          <button id="next" class="round" aria-label="Next day with results"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        </div>
+        <div class="selectors">
+          <div id="suites" class="segment" role="group" aria-label="Workflow"></div>
+          <div id="profiles" class="segment" role="group" aria-label="Environment"></div>
+          <label class="runs">
+            <select id="run" aria-label="Workflow run and start time"></select>
+            <svg aria-hidden="true"><use href="#arrow"/></svg>
+          </label>
+        </div>
+      </nav>
+
+      <article aria-label="Selected run">
+        <div class="overview">
+          <div class="gauge">
+            <svg id="meter" viewBox="0 0 120 120" aria-hidden="true"></svg>
+            <div title="Percentage of passed tests among tests that passed or failed">
+              <strong id="rate"></strong><span>Pass rate</span>
+            </div>
+          </div>
+          <div class="total"><strong id="total"></strong><span>Tests run</span></div>
+          <div class="context">
+            <h2 id="title"></h2>
+            <div class="meta">
+              <svg aria-hidden="true"><use href="#branch_icon"/></svg>
+              <span id="branch"></span>
+              <span id="sha"></span>
+              <span id="duration"></span>
+            </div>
+          </div>
+          <div id="links" class="links"></div>
+        </div>
+        <div class="tools">
+          <div id="statuses" class="segment" role="group" aria-label="Test status"></div>
+          <label class="search">
+            <svg aria-hidden="true"><use href="#find"/></svg>
+            <input id="search" type="search" aria-label="Search tests and errors" placeholder="Search tests or errors">
+          </label>
+        </div>
+        <div id="categories" hidden>
+          <svg id="breakdown" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"></svg>
+          <div id="legend" role="group" aria-label="Filter by failure category"></div>
+        </div>
+        <table aria-label="Test results">
+          <thead>
+            <tr>
+              <th scope="col"><button data-sort="name">Test <span aria-hidden="true">↕</span></button></th>
+              <th scope="col">Details</th>
+              <th scope="col">Status</th>
+              <th scope="col"><button data-sort="duration">Duration <span aria-hidden="true">↕</span></button></th>
+              <th scope="col">Last 7 days</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div id="empty" hidden>No matching tests. <button id="clear">Clear filters</button></div>
+        <footer>
+          <span id="count" role="status"></span>
+          <div class="key" aria-label="Seven-day history key">
+            <span class="pass">Passed</span><span class="fail">Failed</span>
+            <span class="skip">Skipped</span><span class="absent">No run</span>
+          </div>
+        </footer>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

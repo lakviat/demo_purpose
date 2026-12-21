@@ -3,7 +3,6 @@
 import argparse
 import html
 import os
-from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 from robot.api import ExecutionResult
@@ -60,15 +59,17 @@ def summary(args):
         f"| **{rate}** | {duration(elapsed)} |",
         "",
     ]
-    links = []
-    if args.allure_url:
-        links.append(f"[Open Allure report]({args.allure_url})")
-    if args.artifact_url:
-        has_allure = Path(args.output).with_name("allure.html").is_file()
-        contents = "Robot and Allure" if has_allure else "Robot"
-        links.append(f"[Download {contents} reports (ZIP)]({args.artifact_url})")
-    if links:
-        lines.extend([" · ".join(links), ""])
+    links = [
+        (args.dashboard_url, "📊 Open dashboard"),
+        (args.allure_url, "📈 Open Allure"),
+        (args.artifact_url, "⬇ Download reports"),
+    ]
+    buttons = [
+        f'<th><a href="{html.escape(url)}">{label}</a></th>'
+        for url, label in links if url
+    ]
+    if buttons:
+        lines.extend(["<table><tr>" + "".join(buttons) + "</tr></table>", ""])
 
     lines.extend([
         "### Scenarios",
@@ -93,6 +94,7 @@ def summary(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output")
+    parser.add_argument("--dashboard-url", type=link_url)
     parser.add_argument("--artifact-url", type=link_url)
     parser.add_argument("--allure-url", type=link_url)
     parser.add_argument("--environment", default="testing")

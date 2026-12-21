@@ -57,5 +57,6 @@ runs:
           exit 1
         fi
         python scripts/report_summary.py results/combined/output.xml \
+          --dashboard-url "https://lakviat.github.io/demo_purpose/?run=$GITHUB_RUN_ID" \
           --environment "$ENVIRONMENT" --tag "$TAG" --test-path "$TEST_PATH" --shards "${{ inputs.shards }}" \
           ${REPORT_URL:+--artifact-url "$REPORT_URL"} ${ALLURE_URL:+--allure-url "$ALLURE_URL"}
