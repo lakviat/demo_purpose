@@ -16,6 +16,7 @@ ${guidance_base_url}    https://www.guidanceresources.com/groNg/#
 ...    register=css=main a[role="button"]:text-is("Register")
 
 &{guidance_help_locators}
+...    heading=css=main :is(h1, [role="heading"][aria-level="1"]):text-is("Login Help")
 ...    username=css=main a:text-is("e-mail your username")
 ...    password=css=main a:text-is("e-mail a new password")
 
@@ -61,7 +62,7 @@ The visitor opens GuidanceResources login help
     Browser.Click    ${guidance_locators.help}
 
 The Login Help page is displayed
-    Browser.Get Text    ${guidance_locators.heading}    ==    Login Help
+    Browser.Wait For Elements State    ${guidance_help_locators.heading}    visible
     Browser.Get Url    ==    ${guidance_base_url}/loginHelp
 
 The help page links to both recovery options
