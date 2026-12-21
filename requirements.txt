@@ -1,0 +1,9 @@
+# Python 3.12. Browser Batteries includes the Playwright Node runtime.
+robotframework==7.4.2
+robotframework-pabot==5.2.2
+robotframework-browser[bb]==21.1.0
+robotframework-seleniumlibrary==6.9.0
+robotframework-requests==0.9.7
+robotframework-databaselibrary==2.5.0
+allure-robotframework==2.16.2
+PyYAML==6.0.3

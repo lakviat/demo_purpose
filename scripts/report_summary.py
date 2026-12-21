@@ -1,0 +1,104 @@
+"""Render a merged Robot output.xml for GitHub Actions or a local terminal."""
+
+import argparse
+import html
+import os
+from pathlib import Path
+from urllib.parse import quote, urlsplit
+
+from robot.api import ExecutionResult
+
+
+def cell(value, limit=200):
+    """Keep user input and test messages inside one Markdown table cell."""
+    text = " ".join(value.split())
+    if len(text) > limit:
+        text = text[:limit] + "…"
+    return html.escape(text).translate({ord(c): f"&#{ord(c)};" for c in "\\|`*_[]~"})
+
+
+def link_url(value):
+    url = urlsplit(value)
+    if url.scheme != "https" or not url.hostname:
+        raise argparse.ArgumentTypeError("Expected an HTTPS report URL")
+    return quote(value, safe=":/?&=%#")
+
+
+def duration(seconds):
+    if seconds < 1:
+        return f"{seconds * 1000:.1f} ms"
+    if seconds < 60:
+        return f"{seconds:.2f} s"
+    minutes, seconds = divmod(round(seconds), 60)
+    return f"{minutes} min {seconds:02d} s"
+
+
+def summary(args):
+    suite = ExecutionResult(args.output, include_keywords=False).suite
+    counts = suite.statistics
+    executed = counts.passed + counts.failed
+    rate = f"{counts.passed / executed:.1%}" if executed else "—"
+    elapsed = args.duration if args.duration is not None else suite.elapsed_time.total_seconds()
+    event = os.getenv("GITHUB_EVENT_NAME", "Local")
+    trigger = {"schedule": "Scheduled", "workflow_dispatch": "Manual"}.get(event, event)
+    branch = os.getenv("GITHUB_REF_NAME")
+    run = f"{cell(trigger)} run" + (f" · {cell(branch)}" if branch else "")
+    shard_label = "shard" if args.shards == 1 else "shards"
+    lines = [
+        f"## Robot Framework · {cell(args.tag)} · {cell(args.environment)}",
+        f"{run} · {cell(args.test_path)} · {args.shards} {shard_label}",
+        "",
+        "| Total | ✅ Passed | ❌ Failed | ⏭️ Skipped | Pass rate (excl. skips) | Duration |",
+        "| ---: | ---: | ---: | ---: | ---: | ---: |",
+        f"| {counts.total} | {counts.passed} | {counts.failed} | {counts.skipped} "
+        f"| **{rate}** | {duration(elapsed)} |",
+        "",
+    ]
+    links = []
+    if args.allure_url:
+        links.append(f"[Open Allure report]({args.allure_url})")
+    if args.artifact_url:
+        has_allure = Path(args.output).with_name("allure.html").is_file()
+        contents = "Robot and Allure" if has_allure else "Robot"
+        links.append(f"[Download {contents} reports (ZIP)]({args.artifact_url})")
+    if links:
+        lines.extend([" · ".join(links), ""])
+
+    lines.extend([
+        "### Scenarios",
+        "",
+        "| Status | Scenario | Duration | Details |",
+        "| --- | --- | ---: | --- |",
+    ])
+    tests = sorted(suite.all_tests, key=lambda test: (not test.failed, test.passed))
+    for test in tests[:100]:
+        detail = test.message or test.doc or "—"
+        lines.append(
+            f"| {cell(test.status)} | {cell(test.full_name)} | "
+            f"{duration(test.elapsed_time.total_seconds())} | {cell(detail, 400)} |"
+        )
+    if len(tests) > 100:
+        lines.extend(["", f"Showing 100 of {len(tests)} scenarios, failures first."])
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output")
+    parser.add_argument("--artifact-url", type=link_url)
+    parser.add_argument("--allure-url", type=link_url)
+    parser.add_argument("--environment", default="testing")
+    parser.add_argument("--tag", default="smoke")
+    parser.add_argument("--test-path", default="tests/")
+    parser.add_argument("--shards", type=int, default=2)
+    parser.add_argument("--duration", type=float, help="Wall-clock seconds across shards")
+    markdown = summary(parser.parse_args())
+    if destination := os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(destination, "a", encoding="utf-8") as stream:
+            stream.write(markdown)
+    else:
+        print(markdown, end="")
+
+
+if __name__ == "__main__":
+    main()

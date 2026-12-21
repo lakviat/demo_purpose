@@ -1,0 +1,78 @@
+name: Build image
+run-name: Build image · ${{ inputs.environment || 'testing' }} · ${{ inputs.tag || 'smoke' }}
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [testing, dev, staging]
+        default: testing
+        required: true
+      tag:
+        description: Suite to verify in the image
+        type: choice
+        options: [smoke, regression]
+        default: smoke
+      export_image:
+        description: Save a compressed image for docker load
+        type: boolean
+        default: false
+  schedule:
+    - cron: '0 9 * * *'
+      timezone: America/New_York
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ENVIRONMENT: ${{ inputs.environment || 'testing' }}
+      TAG: ${{ inputs.tag || 'smoke' }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build the Python and Chromium image
+        run: docker build --file dockerfile --tag demo_qa:local .
+      - name: Exercise the suite inside the image
+        run: |
+          docker create --name qa demo_qa:local --environment "$ENVIRONMENT" --tag "$TAG"
+          docker start --attach qa
+      - name: Collect container output
+        if: always()
+        run: docker cp qa:/qa/results/local results
+      - name: Upload container reports
+        if: always()
+        id: reports
+        uses: actions/upload-artifact@v7
+        with:
+          name: container_reports
+          path: results/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Export image
+        if: inputs.export_image
+        run: docker save demo_qa:local | gzip > demo_qa.tar.gz
+      - name: Upload image
+        if: inputs.export_image
+        id: image
+        uses: actions/upload-artifact@v7
+        with:
+          path: demo_qa.tar.gz
+          archive: false
+          retention-days: 3
+      - name: Show build and test results
+        if: always() && steps.reports.outcome == 'success'
+        env:
+          REPORT_URL: ${{ steps.reports.outputs.artifact-url }}
+          IMAGE_URL: ${{ steps.image.outputs.artifact-url }}
+        run: |
+          docker run --rm --entrypoint python -v "$PWD/results:/reports:ro" demo_qa:local \
+            scripts/report_summary.py /reports/output.xml --environment "$ENVIRONMENT" \
+            --tag "$TAG" --shards 1 --artifact-url "$REPORT_URL" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$IMAGE_URL" ]; then
+            echo "[Download Docker image]($IMAGE_URL)" >> "$GITHUB_STEP_SUMMARY"
+          fi

@@ -1,0 +1,3 @@
+store_name: Testing Stationery
+request_timeout: 10
+ui_timeout: 10s

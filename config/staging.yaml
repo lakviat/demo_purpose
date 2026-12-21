@@ -1,0 +1,3 @@
+store_name: Staging Stationery
+request_timeout: 15
+ui_timeout: 15s

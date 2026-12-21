@@ -1,0 +1,10 @@
+*
+!requirements.txt
+!tests/
+!resources/
+!config/
+!fixtures/
+!libraries/
+!scripts/
+**/__pycache__/
+**/*.pyc
