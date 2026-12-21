@@ -39,6 +39,7 @@ def summary(args):
     counts = suite.statistics
     executed = counts.passed + counts.failed
     rate = f"{counts.passed / executed:.1%}" if executed else "—"
+    # Sort before limiting the table so failures in later suites are always shown first.
     tests = sorted(suite.all_tests, key=lambda test: (not test.failed, test.passed))
     # Merged suite times can sum work performed in parallel.
     elapsed = suite.elapsed_time.total_seconds()
@@ -55,7 +56,7 @@ def summary(args):
         f"## Robot Framework · {cell(args.tag)} · {cell(args.environment)}",
         f"{run} · {cell(args.test_path)} · {args.shards} {shard_label}",
         "",
-        "| Total | ✅ Passed | ❌ Failed | ⏭️ Skipped | Pass rate (excl. skips) | Test duration |",
+        "| TOTAL | ✅ PASSED | ❌ FAILED | ⏭️ SKIPPED | PASS RATE | TEST DURATION |",
         "| ---: | ---: | ---: | ---: | ---: | ---: |",
         f"| {counts.total} | {counts.passed} | {counts.failed} | {counts.skipped} "
         f"| **{rate}** | {duration(elapsed)} |",
@@ -81,18 +82,16 @@ def summary(args):
         lines.extend(["> A heading assertion failed intentionally for this demo. Clear the demo checkbox to run the normal checks.", ""])
 
     lines.extend([
-        "### Scenarios",
+        "### SCENARIOS",
         "",
-        "| Status | Scenario | Duration | Details |",
+        "| STATUS | SCENARIO | DURATION | DETAILS |",
         "| --- | --- | ---: | --- |",
     ])
-    single_suite = len({test.parent.full_name for test in tests}) == 1
     for test in tests[:100]:
         message = test.message.removeprefix("*HTML* Test added from merged output.")
         detail = test.doc if test.passed else html.unescape(message.removeprefix("<hr>"))
-        name = test.name if single_suite else test.full_name
         lines.append(
-            f"| {cell(test.status)} | {cell(name)} | "
+            f"| {cell(test.status)} | {cell(test.name)} | "
             f"{duration(test.elapsed_time.total_seconds())} | {cell(detail or test.doc or '—', 400)} |"
         )
     if len(tests) > 100:
