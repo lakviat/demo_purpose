@@ -1,6 +1,6 @@
 # Robot Framework QA demo
 
-The [public website suite](tests/nmirovich_demo.robot) drives [nmirovich.info](https://nmirovich.info/) in headless Chrome with Playwright. The [shop suite](tests/demo_purposes.robot) exercises a local HTTP service, SQLite and Chrome with isolated data. Both import the same global resource.
+The [public website suite](tests/nmirovich_demo.robot) drives [nmirovich.info](https://nmirovich.info/) in Chrome with Playwright. The [shop suite](tests/demo_purposes.robot) exercises a local HTTP service, SQLite and Chrome with isolated data. Both import the same global resource.
 
 [Smoke](https://github.com/lakviat/demo_purpose/actions/workflows/smoke.yml) · [Regression](https://github.com/lakviat/demo_purpose/actions/workflows/regression.yml) · [Build image](https://github.com/lakviat/demo_purpose/actions/workflows/build_image.yml)
 
@@ -32,7 +32,14 @@ python scripts/run_tests.py --test-path tests/demo_purposes.robot
 open results/local/report.html
 ```
 
-The runner defaults to both files, `testing`, `smoke` and two Pabot workers. Website checks require internet access. On Windows, activate with `.venv\Scripts\activate` and open the HTML in a browser. Use `CHROME_BIN` to select a different Chromium executable, or use the Docker image.
+Local UI tests open a visible Chrome window and close it during teardown. GitHub Actions and Docker run headlessly. To watch just **NM/001 Find the author and professional profiles**, run the first command below. Keep the wildcard in quotes so Robot matches the rest of the name. Use the second command for a headless run.
+
+```bash
+python -m robot -d results/profile -t "NM/001 *" tests/nmirovich_demo.robot
+python -m robot -d results/profile -v headless:true -t "NM/001 *" tests/nmirovich_demo.robot
+```
+
+The runner defaults to both files, `testing`, `smoke` and two Pabot workers. Add `--processes 1` to watch one browser at a time. Set `ROBOT_HEADLESS=true` to hide the window for local runs. Website checks require internet access. On Windows, activate with `.venv\Scripts\activate` and open the HTML in a browser. Use `CHROME_BIN` to select a different Chromium executable, or use the Docker image.
 
 ```bash
 python scripts/run_tests.py --test-path tests/nmirovich_demo.robot --tag smoke --video --demo-failures
@@ -40,7 +47,7 @@ python scripts/run_tests.py --test-path tests/nmirovich_demo.robot --tag regress
 python scripts/run_tests.py --environment staging --tag regression
 python scripts/run_tests.py --environment dev --tag smoke --processes 1
 python scripts/run_tests.py --tag regression --test-path tests/demo_purposes.robot
-python -m robot -d results/single -v environment:testing -t "Read the notebook catalog" tests
+python -m robot -d results/single -v environment:testing -t "DM/001 *" tests
 ```
 
 Omit `--demo-failures` to check the actual site without the extra assertion. `--video` installs Playwright’s recorder on first use. Each run replaces its own generated output directory. Open `log.html` to inspect each step and `report.html` for totals. Keep the `allure_results` folder alongside the log so its video links work.
@@ -50,7 +57,7 @@ Omit `--demo-failures` to check the actual site without the extra assertion. `--
 1. Open the repository and select the project interpreter in `.venv`. Install `requirements.txt` in that environment.
 2. Select **Demo suite** in the run menu and press **Run**. This runs the five cases directly with Robot and saves the logs in `results/ide`.
 3. Select **Current Robot file** when a `.robot` tab is active to run that file. **Smoke** and **Regression** use Pabot and save results in `results/local`. All four configurations use the project interpreter and work without an editor plugin.
-4. For one scenario, run `python -m robot -d results/single -t "Complete checkout in Playwright" tests` or use the same arguments after `robot` in a copy of the Demo suite configuration.
+4. For one scenario, run `python -m robot -d results/single -t "DM/002 *" tests` or use the same arguments after `robot` in a copy of the Demo suite configuration.
 
 ## Extend the suite
 
@@ -69,13 +76,13 @@ The [shop suite](tests/demo_purposes.robot) covers these scenarios.
 
 | Scenario | Verification |
 | --- | --- |
-| Read the notebook catalog | Store, price and stock |
-| Buy two notebooks | HTTP 201 and a matching $9.00 row in SQLite |
-| Reject an oversized order | HTTP 409 with unchanged inventory |
-| Complete checkout | Playwright confirms $13.50 and two remaining notebooks |
-| Prevent overselling | Playwright shows the warning and SQLite stays empty |
+| DM/001 Read the notebook catalog | Store, price and stock over HTTP |
+| DM/002 Complete checkout | Playwright confirms $13.50 and two remaining notebooks |
+| DM/003 Buy two notebooks | HTTP 201 and a matching $9.00 row in SQLite |
+| DM/004 Reject an oversized order | HTTP 409 with unchanged inventory |
+| DM/005 Prevent overselling | Playwright shows the warning and SQLite stays empty |
 
-Add a case to an existing suite or create a lowercase `tests/your_suite.robot` with the same resource import and `Test Timeout` setting. Give each recorded test a unique name. The website scenarios each use one tag and all five shop scenarios use both. Keep only the setup and teardown your new scenario needs.
+Add a case to an existing suite or create a lowercase `tests/your_suite.robot` with the same resource import and `Test Timeout` setting. Give each test a unique name and the next available ID in its suite (`NM/021` for the website or `DM/006` for the shop). Keep existing IDs when reordering scenarios. The website scenarios each use one tag and all five shop scenarios use both. Keep only the setup and teardown your new scenario needs.
 
 `dev`, `testing` and `staging` are local profiles with distinct store names and timeouts. [The Python fixture](libraries/demo_shop.py) creates a disposable shop for each test. To use a real service, add its base URL to each YAML profile and replace the demo setup with the target connection. Supply secrets through environment variables and keep sensitive values out of logs.
 

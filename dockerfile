@@ -1,6 +1,6 @@
 FROM python:3.12-slim-bookworm
 
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 ROBOT_HEADLESS=true \
     CHROME_BIN=/usr/bin/chromium PLAYWRIGHT_BROWSERS_PATH=/home/robot/.cache/ms-playwright
 WORKDIR /qa
 RUN apt-get update && apt-get install -y --no-install-recommends \

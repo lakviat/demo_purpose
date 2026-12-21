@@ -52,6 +52,7 @@ permissions:
   contents: read
 
 env:
+  ROBOT_HEADLESS: 'true'
   ENVIRONMENT: ${{ inputs.environment || 'testing' }}
   TAG: ${{ inputs.tag || 'regression' }}
   TEST_PATH: ${{ inputs.test_path || 'tests/' }}

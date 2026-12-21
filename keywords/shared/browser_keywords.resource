@@ -5,6 +5,7 @@ Library           OperatingSystem
 
 *** Variables ***
 ${chrome_path}                %{CHROME_BIN=}
+${headless}                   %{ROBOT_HEADLESS=false}
 ${browser_launch_timeout}     90s
 ${recording_dir}              ${EMPTY}
 
@@ -12,12 +13,13 @@ ${recording_dir}              ${EMPTY}
 Open a fresh Playwright page
     VAR    ${browser_started}    ${False}    scope=TEST
     VAR    ${context_started}    ${False}    scope=TEST
-    ${pace}=    IF    $recording_dir    Set Variable    300ms    ELSE    Set Variable    0ms
+    ${run_headless}=    Convert To Boolean    ${headless}
+    ${pace}=    IF    $recording_dir or not $run_headless    Set Variable    300ms    ELSE    Set Variable    0ms
     IF    $chrome_path
-        Browser.New Browser    chromium    headless=True    executablePath=${chrome_path}
+        Browser.New Browser    chromium    headless=${run_headless}    executablePath=${chrome_path}
         ...    timeout=${browser_launch_timeout}    slowMo=${pace}
     ELSE
-        Browser.New Browser    chromium    headless=True    channel=chrome
+        Browser.New Browser    chromium    headless=${run_headless}    channel=chrome
         ...    timeout=${browser_launch_timeout}    slowMo=${pace}
     END
     VAR    ${browser_started}    ${True}    scope=TEST

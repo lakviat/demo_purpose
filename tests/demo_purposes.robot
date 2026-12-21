@@ -6,7 +6,7 @@ Test Teardown     Close isolated shop
 Test Timeout      ${default_timeout}
 
 *** Test Cases ***
-Read the notebook catalog
+DM/001 Read the notebook catalog
     [Documentation]    Check the active store, unit price and initial inventory over HTTP.
     [Tags]    smoke    regression
     Given a shopper opens the catalog
@@ -14,7 +14,7 @@ Read the notebook catalog
     Then the product is a notebook priced at 450 cents
     And there are 5 notebooks in stock
 
-Complete checkout in Playwright
+DM/002 Complete checkout in Playwright
     [Documentation]    Submit a purchase in Chrome and check the receipt and remaining stock.
     [Tags]    smoke    regression
     Given a shopper visits the shop using Playwright
@@ -22,7 +22,7 @@ Complete checkout in Playwright
     Then the receipt shows an order total of $13.50
     And there are 2 notebooks in stock
 
-Buy two notebooks and check the order record
+DM/003 Buy two notebooks and check the order record
     [Documentation]    Verify a successful API purchase against its persisted SQLite row.
     [Tags]    smoke    regression
     Given a shopper opens the catalog
@@ -30,7 +30,7 @@ Buy two notebooks and check the order record
     Then the order total is 900 cents
     And the database contains the order for 2 notebooks at 900 cents
 
-Reject an order that exceeds stock
+DM/004 Reject an order that exceeds stock
     [Documentation]    Confirm a rejected order returns a conflict and leaves inventory intact.
     [Tags]    smoke    regression
     Given a shopper opens the catalog
@@ -38,7 +38,7 @@ Reject an order that exceeds stock
     Then the shop reports insufficient stock
     And there are 5 notebooks in stock
 
-Prevent overselling in Playwright
+DM/005 Prevent overselling in Playwright
     [Documentation]    Check that the browser displays a stock warning and no order is saved.
     [Tags]    smoke    regression
     Given a shopper visits the shop using Playwright
