@@ -40,8 +40,14 @@ def run(args):
         args.test_path,
     ])
     code = subprocess.run(command).returncode
-    if not (directory / "output.xml").is_file():
+    output = directory / "output.xml"
+    if not output.is_file():
         sys.exit("Pabot did not produce output.xml. Check the test path and tag.")
+    if code:
+        suite = ExecutionResult(str(output), include_keywords=False).suite
+        for test in suite.all_tests:
+            if test.failed:
+                print(f"\n{test.full_name}\n{test.message}", file=sys.stderr)
     return code
 
 

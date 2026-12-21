@@ -1,0 +1,38 @@
+name: Smoke
+run-name: Smoke · ${{ inputs.environment || 'testing' }}
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [testing, dev, staging]
+        default: testing
+        required: true
+      test_path:
+        description: Suite directory or .robot file under tests/
+        type: string
+        default: tests/
+        required: true
+      processes:
+        description: Pabot workers per shard
+        type: choice
+        options: ['1', '2', '3', '4']
+        default: '2'
+  schedule:
+    - cron: '0 9 * * *'
+      timezone: America/New_York
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    uses: ./.github/workflows/regression.yml
+    with:
+      tag: smoke
+      environment: ${{ inputs.environment || 'testing' }}
+      test_path: ${{ inputs.test_path || 'tests/' }}
+      processes: ${{ inputs.processes || '2' }}

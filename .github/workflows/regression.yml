@@ -1,0 +1,143 @@
+name: Regression
+run-name: Regression · ${{ inputs.environment || 'testing' }}
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [testing, dev, staging]
+        default: testing
+        required: true
+      test_path:
+        description: Suite directory or .robot file under tests/
+        type: string
+        default: tests/
+        required: true
+      processes:
+        description: Pabot workers per shard
+        type: choice
+        options: ['1', '2', '3', '4']
+        default: '2'
+  schedule:
+    - cron: '0 9 * * *'
+      timezone: America/New_York
+  # Smoke reuses the same two jobs to keep execution and reporting identical.
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+      environment:
+        type: string
+        required: true
+      test_path:
+        type: string
+        required: true
+      processes:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  ENVIRONMENT: ${{ inputs.environment || 'testing' }}
+  TAG: ${{ inputs.tag || 'regression' }}
+  TEST_PATH: ${{ inputs.test_path || 'tests/' }}
+  PROCESSES: ${{ inputs.processes || '2' }}
+
+jobs:
+  execute:
+    name: Pabot · shard ${{ matrix.shard }}/2
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install QA dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip check
+      - name: Run selected scenarios
+        run: |
+          python scripts/run_tests.py --environment "$ENVIRONMENT" --tag "$TAG" \
+            --test-path "$TEST_PATH" --processes "$PROCESSES" --shard "${{ matrix.shard }}/2"
+      - name: Keep shard diagnostics even if tests fail
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shard_${{ matrix.shard }}
+          path: results/shard_${{ matrix.shard }}/
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: true
+
+  report:
+    name: Robot and Allure reports
+    needs: execute
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install report tools
+        run: python -m pip install "$(grep '^robotframework==' requirements.txt)"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: shard_*
+          path: results
+      - name: Merge Robot XML and Allure data
+        run: python scripts/run_tests.py --merge
+      - name: Generate a self-contained Allure report
+        if: always() && hashFiles('results/combined/allure_results/*-result.json') != ''
+        run: |
+          printf 'Environment=%s\nSuite=%s\nShards=2\n' "$ENVIRONMENT" "$TAG" > results/combined/allure_results/environment.properties
+          npx --yes allure-commandline@2.34.1 generate --single-file --clean \
+            results/combined/allure_results -o results/allure
+          mv results/allure/index.html results/combined/allure.html
+      - name: Upload interactive Allure HTML
+        id: allure
+        if: always() && hashFiles('results/combined/allure.html') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          path: results/combined/allure.html
+          archive: false
+          retention-days: 14
+          overwrite: true
+      - name: Upload complete report bundle
+        id: bundle
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.TAG }}_${{ env.ENVIRONMENT }}_reports
+          path: results/combined/
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
+      - name: Summarize scenarios and link reports
+        if: always()
+        env:
+          REPORT_URL: ${{ steps.bundle.outputs.artifact-url }}
+          ALLURE_URL: ${{ steps.allure.outputs.artifact-url }}
+        run: |
+          if [ ! -f results/combined/output.xml ]; then
+            echo "### Incomplete run · inspect the two shard jobs and their artifacts." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          python scripts/report_summary.py results/combined/output.xml \
+            --environment "$ENVIRONMENT" --tag "$TAG" --test-path "$TEST_PATH" \
+            ${REPORT_URL:+--artifact-url "$REPORT_URL"} ${ALLURE_URL:+--allure-url "$ALLURE_URL"}
