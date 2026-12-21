@@ -54,7 +54,18 @@ Omit `--demo-failures` to check the actual site without the extra assertion. `--
 
 ## Extend the suite
 
-Open [tests/demo_purposes.robot](tests/demo_purposes.robot) for the Gherkin-style scenarios. Robot recognizes Given, When, Then and And as keyword prefixes. Each suite imports one [global resource](resources/global_resource.resource). That resource loads the [environment YAML](config) and exposes all step definitions, page interactions and libraries.
+Each suite imports only [global_resource.resource](resources/global_resource.resource). It loads the [environment YAML](config), sets the default test timeout and imports the resources below. Robot recognizes Given, When, Then and And as keyword prefixes.
+
+| Resource | What belongs here |
+| --- | --- |
+| [nmirovich_page.resource](keywords/nmirovich/nmirovich_page.resource) | Website steps and locators grouped by home, portfolio, contact and archive |
+| [demo_purpose_keywords.resource](keywords/demo_purpose/demo_purpose_keywords.resource) | Shop setup, checkout locators, order steps and SQLite checks |
+| [api_keywords.resource](keywords/api_keywords/api_keywords.resource) | Reusable HTTP GET and JSON POST requests |
+| [browser_keywords.resource](keywords/shared/browser_keywords.resource) | Playwright setup, video recording and cleanup shared by both clients |
+
+For example, `When the visitor goes back` in [nmirovich_demo.robot](tests/nmirovich_demo.robot) calls `The visitor goes back` in the website resource. Edit a selector in the matching locator dictionary at the top of that resource. To add a client, create a resource under `keywords/` and import it once in the global resource.
+
+The [shop suite](tests/demo_purposes.robot) covers these scenarios.
 
 | Scenario | Verification |
 | --- | --- |
@@ -64,7 +75,7 @@ Open [tests/demo_purposes.robot](tests/demo_purposes.robot) for the Gherkin-styl
 | Complete checkout | Playwright confirms $13.50 and two remaining notebooks |
 | Prevent overselling | Playwright shows the warning and SQLite stays empty |
 
-For an interview task, add a case to the existing suite or create a lowercase `tests/your_suite.robot` with the same resource import. Give each recorded test a unique name. The website scenarios each use one tag and all five shop scenarios use both. Keep only the fixture setup and teardown your new scenario needs. Add shared keywords in the resource. Use Robot Framework Browser keywords such as `Browser.Click` for Playwright.
+Add a case to an existing suite or create a lowercase `tests/your_suite.robot` with the same resource import and `Test Timeout` setting. Give each recorded test a unique name. The website scenarios each use one tag and all five shop scenarios use both. Keep only the setup and teardown your new scenario needs.
 
 `dev`, `testing` and `staging` are local profiles with distinct store names and timeouts. [The Python fixture](libraries/demo_shop.py) creates a disposable shop for each test. To use a real service, add its base URL to each YAML profile and replace the demo setup with the target connection. Supply secrets through environment variables and keep sensitive values out of logs.
 
