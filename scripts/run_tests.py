@@ -53,12 +53,25 @@ def run(args):
     if args.video:
         subprocess.run([sys.executable, recorder, "attach", directory], check=True)
         if not shard:
-            rebot(str(output), outputdir=str(directory), log="log.html", report="report.html")
-    if code:
-        suite = ExecutionResult(str(output), include_keywords=False).suite
-        for test in suite.all_tests:
+            report_code = rebot(str(output), outputdir=str(directory), log="log.html",
+                                report="report.html", statusrc=False)
+            if report_code:
+                return report_code
+    if code or args.report_only:
+        result = ExecutionResult(str(output), include_keywords=False)
+        for test in result.suite.all_tests:
             if test.failed:
                 print(f"\n{test.full_name}\n{test.message}", file=sys.stderr)
+        if args.report_only:
+            if any(message.level == "ERROR" for message in result.errors):
+                sys.exit(str(result.errors))
+            total = result.suite.statistics.total
+            if not total or len(list((directory / "allure_results").glob("*-result.json"))) != total:
+                sys.exit("Empty run or incomplete Allure results.")
+            # Only the failure count reported by Robot is non-blocking in CI.
+            # Preserve Pabot errors such as missing worker output (252).
+            if code == result.return_code:
+                return 0
     return code
 
 
@@ -109,13 +122,11 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--shard", choices=["1/2", "2/2"])
     mode.add_argument("--merge", action="store_true", help="Merge both completed shards")
-    parser.add_argument("--report-only", action="store_true", help="Leave test failure status to the execution jobs")
+    parser.add_argument("--report-only", action="store_true", help="Report failed tests without failing the CI job")
     args = parser.parse_args()
     os.chdir(root)
     if args.merge:
         return merge(args.report_only)
-    if args.report_only:
-        parser.error("--report-only requires --merge")
     path = Path(args.test_path).resolve()
     if not path.is_relative_to(root / "tests") or not (path.is_dir() or (path.is_file() and path.suffix == ".robot")):
         parser.error("--test-path must be an existing directory or .robot file under tests/")

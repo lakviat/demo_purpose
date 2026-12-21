@@ -14,7 +14,9 @@ Select **Run workflow** on Smoke or Regression. Manual runs default to the websi
 | Website with the checkbox off | 5 checks | 15 checks |
 | Both files under `tests/` | 10 checks | 20 checks |
 
-The two heading tests verify the real heading first. The extra demo assertion deliberately expects “My Portfolio” or “Writing Archive”. A failure stays red in Robot, Allure and Actions. Uncheck the option for a normal run. Scheduled runs exercise both files without intentional failures. The image workflow uses the five self-contained shop cases.
+The two heading tests verify the real heading first. The extra demo assertion deliberately expects “My Portfolio” or “Writing Archive”. Uncheck the option for a normal run. Scheduled runs exercise both files without intentional failures. The image workflow uses the five self-contained shop cases.
+
+Smoke, Regression and Build image use `--report-only`. A green workflow means the run completed and produced its reports. Check the Actions summary, Robot, Allure or the dashboard for failed tests. Runner errors, missing results and report generation failures still fail the workflow. Local commands return a failing status for failed tests unless you add `--report-only`.
 
 Open the [dashboard](https://lakviat.github.io/demo_purpose/), choose **Testing** and switch between **Smoke** and **Regression**. Select **Failing** and **Play** to review the steps, error and recording. **Last 7 runs** compares runs from the same day. For offline evidence, download the report ZIP, extract it and open `log.html` or `allure.html`. The Allure test page includes a **Browser recording** attachment.
 

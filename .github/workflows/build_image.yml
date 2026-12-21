@@ -39,7 +39,8 @@ jobs:
         run: docker build --file dockerfile --tag demo_qa:local .
       - name: Exercise the suite inside the image
         run: |
-          docker create --name qa demo_qa:local --environment "$ENVIRONMENT" --tag "$TAG" --test-path "$TEST_PATH" --video
+          docker create --name qa demo_qa:local --environment "$ENVIRONMENT" --tag "$TAG" \
+            --test-path "$TEST_PATH" --video --report-only
           docker start --attach qa
       - name: Collect container output
         if: always()

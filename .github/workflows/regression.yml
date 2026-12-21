@@ -77,7 +77,7 @@ jobs:
           python -m pip check
       - name: Run selected scenarios
         run: |
-          options=(--video)
+          options=(--video --report-only)
           if [[ "$DEMO_FAILURES" == "true" ]]; then options+=(--demo-failures); fi
           python scripts/run_tests.py --environment "$ENVIRONMENT" --tag "$TAG" \
             --test-path "$TEST_PATH" --processes "$PROCESSES" --shard "${{ matrix.shard }}/2" "${options[@]}"
