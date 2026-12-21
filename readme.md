@@ -1,0 +1,87 @@
+# Robot Framework QA demo
+
+Five independent checkout scenarios exercise a local HTTP service, SQLite and headless Chrome. Each case starts with five notebooks, an empty order table and its own loopback port. All five have both `smoke` and `regression` tags.
+
+[Smoke](https://github.com/lakviat/demo_purpose/actions/workflows/smoke.yml) · [Regression](https://github.com/lakviat/demo_purpose/actions/workflows/regression.yml) · [Build image](https://github.com/lakviat/demo_purpose/actions/workflows/build_image.yml)
+
+## Run in a terminal
+
+Start in the repository root with Python 3.12 and Google Chrome installed. Allow internet access for the initial dependency installation and Selenium Manager's first driver setup. Browser Batteries includes the Playwright runtime.
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python scripts/run_tests.py
+open results/local/report.html
+```
+
+The default is `testing`, `smoke`, two Pabot workers. On Windows, activate with `.venv\Scripts\activate` and open the HTML in a browser. For a machine without Chrome, run the three API scenarios with `--tag api` or use the Docker image.
+
+```bash
+python scripts/run_tests.py --environment staging --tag regression
+python scripts/run_tests.py --environment dev --tag "smokeANDapi" --processes 1
+python scripts/run_tests.py --tag playwright --test-path tests/demo_purposes.robot
+python -m robot -d results/single -v environment:testing -t "Read the notebook catalog" tests
+```
+
+Each run replaces its own generated output directory. Open `log.html` to inspect each step and `report.html` for totals.
+
+## Run in PyCharm
+
+1. Open the repository and select the project interpreter in `.venv`. Install `requirements.txt` in that environment.
+2. Right-click `scripts/run_tests.py` and select **Run**. The script uses the project root even when launched from the scripts directory.
+3. In **Run → Edit Configurations**, set **Parameters** to `--environment testing --tag smoke` or any combination above. Set the working directory to the project root when running the `robot` module directly.
+
+## Extend the suite
+
+Open [tests/demo_purposes.robot](tests/demo_purposes.robot) for the Gherkin-style scenarios. Robot recognizes Given, When, Then and And as keyword prefixes. Each suite imports one [global resource](resources/global_resource.resource). That resource loads the [environment YAML](config) and exposes all step definitions, page interactions and libraries.
+
+| Scenario | Main verification | Focus tag |
+| --- | --- | --- |
+| Read the notebook catalog | Store, price and stock | `api` |
+| Buy two notebooks | HTTP 201 and a matching $9.00 row in SQLite | `database` |
+| Reject an oversized order | HTTP 409 with unchanged inventory | `api` |
+| Complete checkout | Playwright confirms $13.50 and two remaining notebooks | `playwright` |
+| Prevent overselling | Selenium shows the warning and SQLite stays empty | `selenium` |
+
+For an interview task, add a case to the existing suite or create a lowercase `tests/your_suite.robot` with the same resource import and test tags. Keep only the fixture setup and teardown your new scenario needs. Add shared keywords in the resource. Qualify browser keywords as `Browser.Click` or `SeleniumLibrary.Click Element` to avoid ambiguous names.
+
+`dev`, `testing` and `staging` are local profiles with distinct store names and timeouts. [The Python fixture](libraries/demo_shop.py) creates a disposable shop for each test. To use a real service, add its base URL to each YAML profile and replace the demo setup with the target connection. Supply secrets through environment variables and keep sensitive values out of logs.
+
+## Two shards and reports
+
+GitHub runs two independent jobs. Pabot splits at test level, so a single suite can use both jobs. To reproduce the split locally, run these commands in sequence from the repository root using the same environment, path and tag for both shards.
+
+```bash
+python scripts/run_tests.py --tag smoke --shard 1/2
+python scripts/run_tests.py --tag smoke --shard 2/2
+python scripts/run_tests.py --merge
+python scripts/report_summary.py results/combined/output.xml
+```
+
+The merge checks for both XML files, duplicate cases and matching Robot and Allure counts. The combined directory contains Robot HTML, XML, xUnit and Allure data. To generate standalone Allure HTML locally, use Java 17+ and Node.js with npm.
+
+```bash
+npx --yes allure-commandline@2.34.1 generate --single-file --clean results/combined/allure_results -o results/allure
+open results/allure/index.html
+```
+
+For an unsharded run, substitute `results/local/allure_results` as the input.
+
+## GitHub Actions
+
+Select a workflow above, then **Run workflow** on `main`. All three are scheduled daily at **9 a.m. America/New_York** with the testing profile. The two test workflows accept a profile, test path and worker count. Use a selection with at least two cases for two shards. To run a single scenario, use the local commands above.
+
+The run summary shows totals, pass rate excluding skips, elapsed time, individual results and links. Sign in to GitHub to open the single-file Allure artifact or download the full ZIP. Extract the ZIP before opening `report.html`, `log.html` or `allure.html`. Combined reports are kept for 14 days. Shard diagnostics are kept for seven days, including when tests fail.
+
+## Docker
+
+```bash
+docker build -f dockerfile -t demo_qa:local .
+docker run --name demo_run demo_qa:local --environment dev --tag regression
+docker cp demo_run:/qa/results/local ./container_results
+docker rm demo_run
+```
+
+**Build image** verifies the selected suite inside the image and uploads Robot and Allure results. Select **Save a compressed image** for a three-day download you can load with `docker load -i demo_qa.tar.gz`. The workflow does not push an image to a registry.

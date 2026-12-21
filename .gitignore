@@ -23,3 +23,5 @@ allure-results/
 allure-report/
 *.sqlite*
 *.db
+
+container_results/

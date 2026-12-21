@@ -90,54 +90,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-          cache: pip
-      - name: Install report tools
-        run: python -m pip install "$(grep '^robotframework==' requirements.txt)"
       - uses: actions/download-artifact@v8
         with:
           pattern: shard_*
           path: results
-      - name: Merge Robot XML and Allure data
-        run: python scripts/run_tests.py --merge
-      - name: Generate a self-contained Allure report
-        if: always() && hashFiles('results/combined/allure_results/*-result.json') != ''
-        run: |
-          printf 'Environment=%s\nSuite=%s\nShards=2\n' "$ENVIRONMENT" "$TAG" > results/combined/allure_results/environment.properties
-          npx --yes allure-commandline@2.34.1 generate --single-file --clean \
-            results/combined/allure_results -o results/allure
-          mv results/allure/index.html results/combined/allure.html
-      - name: Upload interactive Allure HTML
-        id: allure
-        if: always() && hashFiles('results/combined/allure.html') != ''
-        uses: actions/upload-artifact@v7
-        with:
-          path: results/combined/allure.html
-          archive: false
-          retention-days: 14
-          overwrite: true
-      - name: Upload complete report bundle
-        id: bundle
+      - uses: ./.github/actions/publish_reports
         if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ env.TAG }}_${{ env.ENVIRONMENT }}_reports
-          path: results/combined/
-          if-no-files-found: error
-          retention-days: 14
-          overwrite: true
-      - name: Summarize scenarios and link reports
-        if: always()
-        env:
-          REPORT_URL: ${{ steps.bundle.outputs.artifact-url }}
-          ALLURE_URL: ${{ steps.allure.outputs.artifact-url }}
-        run: |
-          if [ ! -f results/combined/output.xml ]; then
-            echo "### Incomplete run · inspect the two shard jobs and their artifacts." >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
-          python scripts/report_summary.py results/combined/output.xml \
-            --environment "$ENVIRONMENT" --tag "$TAG" --test-path "$TEST_PATH" \
-            ${REPORT_URL:+--artifact-url "$REPORT_URL"} ${ALLURE_URL:+--allure-url "$ALLURE_URL"}

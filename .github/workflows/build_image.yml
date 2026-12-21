@@ -32,6 +32,7 @@ jobs:
     timeout-minutes: 20
     env:
       ENVIRONMENT: ${{ inputs.environment || 'testing' }}
+      TEST_PATH: tests/
       TAG: ${{ inputs.tag || 'smoke' }}
     steps:
       - uses: actions/checkout@v6
@@ -43,16 +44,13 @@ jobs:
           docker start --attach qa
       - name: Collect container output
         if: always()
-        run: docker cp qa:/qa/results/local results
-      - name: Upload container reports
+        run: |
+          mkdir -p results
+          docker cp qa:/qa/results/local results/combined
+      - uses: ./.github/actions/publish_reports
         if: always()
-        id: reports
-        uses: actions/upload-artifact@v7
         with:
-          name: container_reports
-          path: results/
-          if-no-files-found: error
-          retention-days: 14
+          shards: '1'
       - name: Export image
         if: inputs.export_image
         run: docker save demo_qa:local | gzip > demo_qa.tar.gz
@@ -64,15 +62,8 @@ jobs:
           path: demo_qa.tar.gz
           archive: false
           retention-days: 3
-      - name: Show build and test results
-        if: always() && steps.reports.outcome == 'success'
+      - name: Link exported image
+        if: inputs.export_image
         env:
-          REPORT_URL: ${{ steps.reports.outputs.artifact-url }}
           IMAGE_URL: ${{ steps.image.outputs.artifact-url }}
-        run: |
-          docker run --rm --entrypoint python -v "$PWD/results:/reports:ro" demo_qa:local \
-            scripts/report_summary.py /reports/output.xml --environment "$ENVIRONMENT" \
-            --tag "$TAG" --shards 1 --artifact-url "$REPORT_URL" >> "$GITHUB_STEP_SUMMARY"
-          if [ -n "$IMAGE_URL" ]; then
-            echo "[Download Docker image]($IMAGE_URL)" >> "$GITHUB_STEP_SUMMARY"
-          fi
+        run: echo "[Download Docker image]($IMAGE_URL)" >> "$GITHUB_STEP_SUMMARY"

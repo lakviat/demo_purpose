@@ -36,3 +36,27 @@ jobs:
       environment: ${{ inputs.environment || 'testing' }}
       test_path: ${{ inputs.test_path || 'tests/' }}
       processes: ${{ inputs.processes || '2' }}
+
+  verify_macos:
+    name: Verify local commands on macOS
+    if: github.event_name == 'push'
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install into a fresh virtual environment
+        run: |
+          python3.12 -m venv .venv
+          source .venv/bin/activate
+          python -m pip install -r requirements.txt
+          python -m pip check
+      - name: Exercise PyCharm entry point and direct Robot commands
+        run: |
+          source .venv/bin/activate
+          python scripts/run_tests.py
+          python -m robot -d results/dev -v environment:dev tests
+          python scripts/run_tests.py --environment staging --tag regression --test-path tests/demo_purposes.robot
+          python scripts/run_tests.py --environment dev --tag "smokeANDapi" --processes 1
