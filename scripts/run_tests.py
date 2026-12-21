@@ -73,9 +73,11 @@ def merge(report_only=False):
             sys.exit(f"Missing shard output: {path}")
         expected += ExecutionResult(str(path), include_keywords=False).suite.statistics.total
     code = rebot(
-        *(str(path) for path in inputs), merge=True, outputdir=str(directory), nostatusrc=report_only,
+        *(str(path) for path in inputs), merge=True, outputdir=str(directory), statusrc=not report_only,
         output="output.xml", report="report.html", log="log.html", xunit="xunit.xml",
     )
+    if not (directory / "output.xml").is_file():
+        sys.exit(f"Robot did not write the combined report (Rebot exit code {code}).")
     suite = ExecutionResult(str(directory / "output.xml"), include_keywords=False).suite
     if not expected or suite.statistics.total != expected:
         sys.exit("Empty or overlapping shards. Check the test selection.")
