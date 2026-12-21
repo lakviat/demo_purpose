@@ -84,6 +84,38 @@ def robot_xml(bundle):
     return ET.fromstring(xml)
 
 
+def log_evidence(bundle, run_id, manifest, tests):
+    """Check Allure against Robot and the manifest without printing artifact content."""
+    files = set(bundle.namelist())
+    names = {test["name"] for test in tests}
+    statuses, matched = Counter(), set()
+    attached = invalid = 0
+    for path in islice((p for p in files if re.fullmatch(r"allure_results/[^/]+-result\.json", p)), 1000):
+        try:
+            result = json.loads(read_member(bundle, path, 2 * mib))
+            name = result["name"]
+            statuses[result["status"]] += 1
+            for item in result.get("attachments", []):
+                if item.get("type") != "video/webm":
+                    continue
+                attached += 1
+                source = item["source"]
+                if (name in names and manifest.get(name) == source and video_name.fullmatch(source)
+                        and f"allure_results/{source}" in files):
+                    matched.add(name)
+        except bad_member + (TypeError, AttributeError):
+            invalid += 1
+    try:
+        # Single-file Allure embeds binary assets as base64. Count EBML header prefixes.
+        signatures = read_member(bundle, "allure.html", max_archive).count(b"GkXfo")
+    except bad_member:
+        signatures = "unavailable"
+    published = sum(bool(test.get("video_url")) for test in tests)
+    print(f"Run {run_id} Allure passed={statuses['passed']} failed={statuses['failed']} "
+          f"broken={statuses['broken']} invalid={invalid} videos={attached} "
+          f"matched_files={len(matched)}/{len(manifest)} published={published} html_ebml={signatures}")
+
+
 class Recordings:
     """Give the newest runs priority. Older results still work without video."""
 
@@ -92,7 +124,7 @@ class Recordings:
         self.remaining = 384 * mib
 
     def publish(self, bundle, run_id, sha, tests):
-        if "videos.json" not in bundle.namelist() or not self.remaining:
+        if "videos.json" not in bundle.namelist():
             return
         try:
             manifest = json.loads(read_member(bundle, "videos.json", 128 * 1024))
@@ -103,6 +135,8 @@ class Recordings:
             return
         names = Counter(test["name"] for test in tests)
         for index, test in enumerate(tests, 1):
+            if not self.remaining:
+                break
             name, path = test["name"], test["source_path"]
             filename = manifest.get(name)
             if (path not in public_suites or names[name] != 1
@@ -123,6 +157,7 @@ class Recordings:
             target.write_bytes(data)
             self.remaining -= len(data)
             test["video_url"] = relative
+        log_evidence(bundle, run_id, manifest, tests)
 
 
 @lru_cache(maxsize=128)

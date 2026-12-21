@@ -4,7 +4,6 @@ import argparse
 import json
 import os
 import re
-import shutil
 import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -32,6 +31,8 @@ def check_video(path):
 
 
 def attach(directory):
+    from imageio_ffmpeg import get_ffmpeg_exe
+
     allure = directory / "allure_results"
     recordings = directory / "recordings"
     files = set(recordings.glob("*.webm"))
@@ -59,16 +60,13 @@ def attach(directory):
         raise ValueError(f"No Allure result for {videos.keys() - matches.keys()}")
 
     manifest = {}
-    ffmpeg = shutil.which("ffmpeg")
+    ffmpeg = get_ffmpeg_exe()
     for name, source in videos.items():
         path, result = matches[name]
         target = allure / f"{uuid4()}-attachment.webm"
-        if ffmpeg:
-            # Rebuild the seek index and duration of Playwright's streaming output.
-            subprocess.run([ffmpeg, "-nostdin", "-loglevel", "error", "-xerror", "-i", source,
-                            "-map", "0:v:0", "-c", "copy", target], check=True)
-        else:
-            shutil.copyfile(source, target)
+        # Rebuild the seek index and duration of Playwright's streaming output.
+        subprocess.run([ffmpeg, "-nostdin", "-loglevel", "error", "-xerror", "-i", source,
+                        "-map", "0:v:0", "-c", "copy", target], check=True)
         check_video(target)
         result.setdefault("attachments", []).append({
             "name": "Browser recording", "source": target.name, "type": "video/webm",

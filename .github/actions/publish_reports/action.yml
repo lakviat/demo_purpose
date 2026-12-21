@@ -17,7 +17,7 @@ runs:
     - name: Merge Robot XML and Allure data
       if: inputs.shards == '2'
       shell: bash
-      run: python scripts/run_tests.py --merge
+      run: python scripts/run_tests.py --merge --report-only
     - name: Generate a self-contained Allure report
       if: always() && hashFiles('results/combined/allure_results/*-result.json') != ''
       shell: bash

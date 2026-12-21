@@ -2,6 +2,7 @@
 robotframework==7.4.2
 robotframework-pabot==5.2.2
 robotframework-browser[bb]==21.1.0
+imageio-ffmpeg==0.6.0
 robotframework-requests==0.9.7
 robotframework-databaselibrary==2.5.0
 allure-robotframework==2.16.2

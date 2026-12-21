@@ -1,8 +1,22 @@
 # Robot Framework QA demo
 
-Five independent checkout scenarios exercise a local HTTP service, SQLite and headless Chrome. Each case starts with five notebooks, an empty order table and its own loopback port. All five have both `smoke` and `regression` tags.
+The [public website suite](tests/nmirovich_demo.robot) drives [nmirovich.info](https://nmirovich.info/) in headless Chrome with Playwright. The [shop suite](tests/demo_purposes.robot) exercises a local HTTP service, SQLite and Chrome with isolated data. Both import the same global resource.
 
 [Smoke](https://github.com/lakviat/demo_purpose/actions/workflows/smoke.yml) · [Regression](https://github.com/lakviat/demo_purpose/actions/workflows/regression.yml) · [Build image](https://github.com/lakviat/demo_purpose/actions/workflows/build_image.yml)
+
+## Present the UI demo
+
+Select **Run workflow** on Smoke or Regression. Manual runs default to the website file and **Demonstrate a failed heading check**. Each scenario runs in a fresh browser. The form cases use synthetic data and never submit the form.
+
+| Selection | Smoke | Regression |
+| --- | --- | --- |
+| Website with the demo checkbox on | 4 pass, 1 deliberate failure | 14 pass, 1 deliberate failure |
+| Website with the checkbox off | 5 checks | 15 checks |
+| Both files under `tests/` | 10 checks | 20 checks |
+
+The two heading tests verify the real heading first. The extra demo assertion deliberately expects “My Portfolio” or “Writing Archive”. A failure stays red in Robot, Allure and Actions. Uncheck the option for a normal run. Scheduled runs exercise both files without intentional failures. The image workflow uses the five self-contained shop cases.
+
+Open the [dashboard](https://lakviat.github.io/demo_purpose/), choose **Testing** and switch between **Smoke** and **Regression**. Select **Failing** and **Play** to review the steps, error and recording. **Last 7 runs** compares runs from the same day. For offline evidence, download the report ZIP, extract it and open `log.html` or `allure.html`. The Allure test page includes a **Browser recording** attachment.
 
 ## Run in a terminal
 
@@ -12,20 +26,22 @@ Start in the repository root with Python 3.12 and Google Chrome installed. Allow
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python scripts/run_tests.py
+python scripts/run_tests.py --test-path tests/demo_purposes.robot
 open results/local/report.html
 ```
 
-The default is `testing`, `smoke`, two Pabot workers. On Windows, activate with `.venv\Scripts\activate` and open the HTML in a browser. Use `CHROME_BIN` to select a different Chromium executable, or use the Docker image.
+The runner defaults to both files, `testing`, `smoke` and two Pabot workers. Website checks require internet access. On Windows, activate with `.venv\Scripts\activate` and open the HTML in a browser. Use `CHROME_BIN` to select a different Chromium executable, or use the Docker image.
 
 ```bash
+python scripts/run_tests.py --test-path tests/nmirovich_demo.robot --tag smoke --video --demo-failures
+python scripts/run_tests.py --test-path tests/nmirovich_demo.robot --tag regression --video --demo-failures
 python scripts/run_tests.py --environment staging --tag regression
 python scripts/run_tests.py --environment dev --tag smoke --processes 1
 python scripts/run_tests.py --tag regression --test-path tests/demo_purposes.robot
 python -m robot -d results/single -v environment:testing -t "Read the notebook catalog" tests
 ```
 
-Each run replaces its own generated output directory. Open `log.html` to inspect each step and `report.html` for totals.
+Omit `--demo-failures` to check the actual site without the extra assertion. `--video` installs Playwright’s recorder on first use. Each run replaces its own generated output directory. Open `log.html` to inspect each step and `report.html` for totals. Keep the `allure_results` folder alongside the log so its video links work.
 
 ## Run in PyCharm
 
@@ -46,7 +62,7 @@ Open [tests/demo_purposes.robot](tests/demo_purposes.robot) for the Gherkin-styl
 | Complete checkout | Playwright confirms $13.50 and two remaining notebooks |
 | Prevent overselling | Playwright shows the warning and SQLite stays empty |
 
-For an interview task, add a case to the existing suite or create a lowercase `tests/your_suite.robot` with the same resource import and `[Tags]    smoke    regression` on each case. Keep only the fixture setup and teardown your new scenario needs. Add shared keywords in the resource. Use Robot Framework Browser keywords such as `Browser.Click` for Playwright.
+For an interview task, add a case to the existing suite or create a lowercase `tests/your_suite.robot` with the same resource import. Give each recorded test a unique name. The website scenarios each use one tag and all five shop scenarios use both. Keep only the fixture setup and teardown your new scenario needs. Add shared keywords in the resource. Use Robot Framework Browser keywords such as `Browser.Click` for Playwright.
 
 `dev`, `testing` and `staging` are local profiles with distinct store names and timeouts. [The Python fixture](libraries/demo_shop.py) creates a disposable shop for each test. To use a real service, add its base URL to each YAML profile and replace the demo setup with the target connection. Supply secrets through environment variables and keep sensitive values out of logs.
 
@@ -80,7 +96,7 @@ Publishing can take a minute after the tests finish. A link to an unpublished ru
 
 The [dashboard workflow](.github/workflows/dashboard_report.yaml) refreshes after smoke, regression and image builds on main. It also runs on dashboard changes and supports manual refresh. The [dashboard code](.github/actions/dashboard_report) reads up to 64 completed runs from the previous 14 days, subject to artifact availability. Dates use Eastern time. The last seven days show the latest result per day for the selected profile and workflow. Empty squares mean no recorded result. Retry counts use recorded reruns only.
 
-GitHub Pages is public. The dashboard publishes source-verified scenario text, durations, statuses, links and general error categories. Raw execution logs, screenshots and request data stay out of the Pages site. Use only synthetic data in this public demo repository.
+**GitHub Pages is public.** The dashboard publishes source-verified scenario text, results and browser videos from the two demo files. Record only public pages and synthetic data. Do not enter secrets, personal details or credentials. Raw logs and request data stay out of Pages. Recordings are limited to 16 MiB per clip and 384 MiB in total, newest runs first. The combined Actions bundle retains the recordings for 14 days.
 
 ## GitHub Actions
 
@@ -92,7 +108,7 @@ The run summary shows totals, pass rate excluding skips, elapsed time, individua
 
 ```bash
 docker build -f dockerfile -t demo_qa:local .
-docker run --name demo_run demo_qa:local --environment dev --tag regression
+docker run --name demo_run demo_qa:local --environment dev --tag regression --test-path tests/demo_purposes.robot --video
 docker cp demo_run:/qa/results/local ./container_results
 docker rm demo_run
 ```

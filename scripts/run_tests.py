@@ -62,7 +62,7 @@ def run(args):
     return code
 
 
-def merge():
+def merge(report_only=False):
     """Combine disjoint shards. Fail if a shard or its Allure results are missing."""
     directory = fresh_directory("combined")
     shards = [results / "shard_1", results / "shard_2"]
@@ -73,7 +73,7 @@ def merge():
             sys.exit(f"Missing shard output: {path}")
         expected += ExecutionResult(str(path), include_keywords=False).suite.statistics.total
     code = rebot(
-        *(str(path) for path in inputs), merge=True, outputdir=str(directory),
+        *(str(path) for path in inputs), merge=True, outputdir=str(directory), nostatusrc=report_only,
         output="output.xml", report="report.html", log="log.html", xunit="xunit.xml",
     )
     suite = ExecutionResult(str(directory / "output.xml"), include_keywords=False).suite
@@ -107,10 +107,13 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--shard", choices=["1/2", "2/2"])
     mode.add_argument("--merge", action="store_true", help="Merge both completed shards")
+    parser.add_argument("--report-only", action="store_true", help="Leave test failure status to the execution jobs")
     args = parser.parse_args()
     os.chdir(root)
     if args.merge:
-        return merge()
+        return merge(args.report_only)
+    if args.report_only:
+        parser.error("--report-only requires --merge")
     path = Path(args.test_path).resolve()
     if not path.is_relative_to(root / "tests") or not (path.is_dir() or (path.is_file() and path.suffix == ".robot")):
         parser.error("--test-path must be an existing directory or .robot file under tests/")
