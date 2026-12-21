@@ -17,6 +17,7 @@ Read the notebook catalog
 
 Complete checkout in Playwright
     [Documentation]    Submit a purchase in Chrome and check the receipt and remaining stock.
+    [Timeout]    2 minutes
     [Tags]    ui    playwright
     Given a shopper visits the shop using Playwright
     When the shopper checks out 3 notebooks in Playwright
@@ -41,6 +42,7 @@ Reject an order that exceeds stock
 
 Prevent overselling in Selenium
     [Documentation]    Check that the browser displays a stock warning and no order is saved.
+    [Timeout]    2 minutes
     [Tags]    ui    selenium    database
     Given a shopper visits the shop using Selenium
     When the shopper checks out 8 notebooks in Selenium

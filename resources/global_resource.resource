@@ -10,6 +10,7 @@ Library           SeleniumLibrary    timeout=${ui_timeout}
 *** Variables ***
 ${environment}    testing
 ${chrome_path}    %{CHROME_BIN=}
+${browser_launch_timeout}    90s
 
 *** Keywords ***
 Start isolated shop
@@ -87,9 +88,9 @@ The order table is empty
 
 A shopper visits the shop using Playwright
     IF    $chrome_path
-        Browser.New Browser    chromium    headless=True    executablePath=${chrome_path}
+        Browser.New Browser    chromium    headless=True    executablePath=${chrome_path}    timeout=${browser_launch_timeout}
     ELSE
-        Browser.New Browser    chromium    headless=True    channel=chrome
+        Browser.New Browser    chromium    headless=True    channel=chrome    timeout=${browser_launch_timeout}
     END
     Browser.New Page    ${shop_url}
 
