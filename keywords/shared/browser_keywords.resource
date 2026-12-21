@@ -1,5 +1,5 @@
 *** Settings ***
-Documentation     Playwright session lifecycle and optional video recording for both clients.
+Documentation     Playwright session lifecycle and optional video recording for all UI suites.
 Library           Browser    timeout=${ui_timeout}
 Library           OperatingSystem
 
@@ -7,6 +7,7 @@ Library           OperatingSystem
 ${chrome_path}                %{CHROME_BIN=}
 ${headless}                   %{ROBOT_HEADLESS=false}
 ${browser_launch_timeout}     90s
+${navigation_timeout}         30s
 ${recording_dir}              ${EMPTY}
 
 *** Keywords ***

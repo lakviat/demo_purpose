@@ -27,7 +27,10 @@ workflows = {f".github/workflows/{name}.yml": name for name in ("smoke", "regres
 triggers = {"schedule": "Scheduled", "workflow_dispatch": "Manual", "push": "Push"}
 mib = 1024 * 1024
 max_archive = 128 * mib
-public_suites = {"tests/nmirovich_demo.robot", "tests/demo_purposes.robot"}
+public_suites = {
+    "tests/absence_now.robot", "tests/demo_purposes.robot",
+    "tests/guidance_now.robot", "tests/nmirovich_demo.robot",
+}
 video_name = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-attachment\.webm")
 bad_member = (KeyError, ValueError, RuntimeError, zipfile.BadZipFile, zlib.error, EOFError)
 # Only these exact, simulated failures may display a fictional Jira key on Pages.
@@ -284,7 +287,7 @@ def parse_results(xml, repo_url, sha):
             entry = scenario(test, source, path if source else None, blob_url, len(tests) + 1)
             entry["source_path"] = path if source else None
             # Match runs from before numbering and those with the original slash IDs.
-            title = re.sub(r"^(?:NM|DM)[-/][0-9]{3} +", "", entry["name"])
+            title = re.sub(r"^(?:AN|DM|GN|NM)[-/][0-9]{3} +", "", entry["name"])
             identity = f"{path if source else ''}::{title}"
             occurrences[identity] += 1
             entry["key"] = f"{identity}::{occurrences[identity]}"

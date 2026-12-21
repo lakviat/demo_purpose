@@ -4,7 +4,6 @@ Library           String
 
 *** Variables ***
 ${site_url}              https://nmirovich.info/
-${navigation_timeout}    30s
 ${demo_failures}         ${False}
 ${sample_email}          avery@example.test
 

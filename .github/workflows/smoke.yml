@@ -15,7 +15,7 @@ on:
       test_path:
         description: Suite directory or .robot file under tests/
         type: string
-        default: tests/nmirovich_demo.robot
+        default: tests/
         required: true
       demo_failures:
         description: Demonstrate a failed heading check on nmirovich.info
