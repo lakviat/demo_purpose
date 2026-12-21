@@ -3,7 +3,7 @@ Documentation     Browser-only journeys on the public nmirovich.info site. No me
 Resource          ../resources/global_resource.resource
 Test Setup        Open a fresh Playwright page
 Test Teardown     Close the Playwright session
-Test Timeout      3 minutes
+Test Timeout      ${default_timeout}
 
 *** Test Cases ***
 Find the author and professional profiles

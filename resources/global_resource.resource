@@ -9,6 +9,7 @@ Library           Browser    timeout=${ui_timeout}
 
 *** Variables ***
 ${environment}    testing
+${default_timeout}    2 minutes
 ${chrome_path}    %{CHROME_BIN=}
 ${browser_launch_timeout}    90s
 

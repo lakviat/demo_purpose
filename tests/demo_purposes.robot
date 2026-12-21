@@ -3,7 +3,7 @@ Documentation     End-to-end checkout scenarios against an isolated stationery s
 Resource          ../resources/global_resource.resource
 Test Setup        Start isolated shop
 Test Teardown     Close isolated shop
-Test Timeout      1 minute
+Test Timeout      ${default_timeout}
 
 *** Test Cases ***
 Read the notebook catalog
@@ -16,7 +16,6 @@ Read the notebook catalog
 
 Complete checkout in Playwright
     [Documentation]    Submit a purchase in Chrome and check the receipt and remaining stock.
-    [Timeout]    2 minutes
     [Tags]    smoke    regression
     Given a shopper visits the shop using Playwright
     When the shopper checks out 3 notebooks in Playwright
@@ -41,7 +40,6 @@ Reject an order that exceeds stock
 
 Prevent overselling in Playwright
     [Documentation]    Check that the browser displays a stock warning and no order is saved.
-    [Timeout]    2 minutes
     [Tags]    smoke    regression
     Given a shopper visits the shop using Playwright
     When the shopper checks out 8 notebooks in Playwright
