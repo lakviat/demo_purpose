@@ -12,9 +12,11 @@ Select **Run workflow** on Smoke or Regression. Manual runs default to the websi
 | --- | --- | --- |
 | Website with the demo checkbox on | 4 pass, 1 deliberate failure | 14 pass, 1 deliberate failure |
 | Website with the checkbox off | 5 checks | 15 checks |
-| Both files under `tests/` | 10 checks | 20 checks |
+| Push to `main` or daily schedule (both files) | 9 pass, 1 deliberate failure | 19 pass, 1 deliberate failure |
 
-The two heading tests verify the real heading first. The extra demo assertion deliberately expects “My Portfolio” or “Writing Archive”. Uncheck the option for a normal run. Automatic runs leave these demo failures off.
+Smoke **NM-003** checks “Portfolio” before deliberately expecting “My Portfolio”. Regression **NM-020** checks “Archives” before deliberately expecting “Writing Archive”. The dashboard labels only these simulated failures **Bug** and shows the fictional Jira keys **PLT-1001** and **PLT-1002**, respectively. Search by key or select **Bug** to review the failed step and video. No Jira tickets are created.
+
+Push and scheduled runs enable the demo automatically. For a normal run, clear **Demonstrate a failed heading check** when starting a manual run. Local runs opt in with `--demo-failures`.
 
 Smoke, Regression and Build image use `--report-only`. A green workflow means the run completed and produced its reports. Check the Actions summary, Robot, Allure or the dashboard for failed tests. Runner errors, missing results and report generation failures still fail the workflow. Local commands return a failing status for failed tests unless you add `--report-only`.
 

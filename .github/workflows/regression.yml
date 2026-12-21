@@ -57,7 +57,7 @@ env:
   TAG: ${{ inputs.tag || 'regression' }}
   TEST_PATH: ${{ inputs.test_path || 'tests/' }}
   PROCESSES: ${{ inputs.processes || '2' }}
-  DEMO_FAILURES: ${{ inputs.demo_failures || false }}
+  DEMO_FAILURES: ${{ github.event_name == 'push' || github.event_name == 'schedule' || inputs.demo_failures }}
 
 jobs:
   execute:

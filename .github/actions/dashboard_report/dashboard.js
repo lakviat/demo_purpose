@@ -6,7 +6,7 @@ const profiles = {dev: 'Dev', testing: 'Testing', staging: 'Staging'};
 const labels = {PASS: 'Passed', FAIL: 'Failed', SKIP: 'Skipped', 'NOT RUN': 'Not run'};
 const classes = {PASS: 'pass', FAIL: 'fail', SKIP: 'skip'};
 const colors = {
-  Browser: '#a8342f', Assertion: '#187795', 'Demo assertion': '#aa4578',
+  Bug: '#b42324', Browser: '#a8342f', Assertion: '#187795',
   Environment: '#665590', Timeout: '#b87820', Other: '#858d86'
 };
 const clock = new Intl.DateTimeFormat('en-US', {hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York'});
@@ -66,6 +66,15 @@ function elapsed(seconds) {
 
 function badge(status) {
   return `<span class="badge ${classes[status] || 'absent'}">${esc(labels[status] || status)}</span>`;
+}
+
+function statusCell(test) {
+  const status = badge(test.status);
+  if (test.demo_issue) {
+    return `${status}<span class="badge fail bug">Bug</span>
+      <span class="category">${esc(test.demo_issue)} · Demo</span>`;
+  }
+  return status + (test.category ? `<span class="category">${esc(test.category)}</span>` : '');
 }
 
 function notice(text) {
@@ -220,6 +229,7 @@ function details(test) {
     ${entry('Expected', test.doc)}
     ${entry('Failed at', test.failed_at)}
     ${entry('What happened', test.error, 'error')}
+    ${entry('Jira (demo)', test.demo_issue)}
     ${entry('What to check', test.guidance)}
     ${test.retried ? entry('Retry', 'Yes') : ''}
     <dt>Evidence</dt><dd class="evidence">${links}</dd>
@@ -235,7 +245,7 @@ function table() {
   const query = $('search').value.trim().toLowerCase();
   const visible = run.tests.map((test, index) => ({test, index})).filter(({test}) =>
     statusMatch(test, filter) && (!category || (test.category || 'Other') === category) &&
-    (!query || [test.name, test.doc, test.error, test.failed_at, test.category, test.source_path,
+    (!query || [test.name, test.doc, test.error, test.failed_at, test.category, test.demo_issue, test.source_path,
       ...test.steps.map(step => step.name)].join(' ').toLowerCase().includes(query)));
   const rank = {FAIL: 0, SKIP: 1, 'NOT RUN': 2, PASS: 3};
   visible.sort(({test: a}, {test: b}) => {
@@ -259,7 +269,7 @@ function table() {
         ${test.video_url ? `<button class="play" aria-label="Play video for ${esc(test.name)}"
           aria-controls="detail-${index}">${icon('play')}Play</button>` : ''}
       </div></td>
-      <td>${badge(test.status)}${test.category ? `<span class="category">${esc(test.category)}</span>` : ''}</td>
+      <td>${statusCell(test)}</td>
       <td class="time">${elapsed(test.duration)}</td>
       <td><div class="history">${historyCells(test)}</div></td>
     </tr><tr class="detail" id="detail-${index}" ${open ? '' : 'hidden'}>${open ? details(test) : ''}</tr>`;

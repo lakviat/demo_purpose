@@ -1,6 +1,7 @@
 """Build a public, read-only dashboard from completed main-branch Robot runs."""
 
 import argparse
+import html
 import io
 import json
 import math
@@ -29,9 +30,12 @@ max_archive = 128 * mib
 public_suites = {"tests/nmirovich_demo.robot", "tests/demo_purposes.robot"}
 video_name = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-attachment\.webm")
 bad_member = (KeyError, ValueError, RuntimeError, zipfile.BadZipFile, zlib.error, EOFError)
-demo_steps = {
-    "And the portfolio heading matches the demonstration expectation",
-    "And the archive heading matches the demonstration expectation",
+# Only these exact, simulated failures may display a fictional Jira key on Pages.
+demo_bugs = {
+    "NM-003": ("And the portfolio heading matches the demonstration expectation",
+               "PLT-1001", 'Intentional demo failure. Expected "My Portfolio", saw "Portfolio".'),
+    "NM-020": ("And the archive heading matches the demonstration expectation",
+               "PLT-1002", 'Intentional demo failure. Expected "Writing Archive", saw "Archives".'),
 }
 
 
@@ -173,14 +177,20 @@ def public_source(sha, path):
     return result.stdout if result.returncode == 0 else ""
 
 
-def classify(message, demo_assertion=False):
+def demo_issue(path, name, failed_steps, message):
+    bug = demo_bugs.get(name.partition(" ")[0])
+    if path != "tests/nmirovich_demo.robot" or not bug:
+        return None
+    step, issue, expected_message = bug
+    plain = html.unescape(message.removeprefix("*HTML* Test added from merged output.<hr>")).strip()
+    if failed_steps == [step] and plain == expected_message:
+        return issue, expected_message
+    return None
+
+
+def classify(message):
     """Recognize common signals without exposing stack traces or payloads."""
     text = message.lower()
-    plain = text.removeprefix("*html* test added from merged output.<hr>").strip()
-    if (demo_assertion and plain.startswith("intentional demo failure")
-            and "teardown failed" not in plain and "multiple failures" not in plain):
-        return ("Demo assertion", "This scenario deliberately checked an incorrect heading.",
-                "Compare the expected and actual heading in the Robot log or Allure. Turn off demo failures for a clean run.")
     if "browsertype.launch" in text and "timeout" in text:
         return ("Timeout", "The browser did not launch within the configured time limit.",
                 "Verify the configured browser starts headlessly, then retry with one worker to isolate startup delays.")
@@ -231,19 +241,22 @@ def scenario(test, source, path, blob_url, index):
     message = test.findtext("status", "")
     failed = result["status"] == "FAIL"
     failed_steps = [step["name"] for step in steps if step["status"] == "FAIL"]
-    demo_assertion = (path == "tests/nmirovich_demo.robot" and len(failed_steps) == 1
-                      and failed_steps[0] in demo_steps)
-    category, error, guidance = classify(message, demo_assertion) if failed else ("", "", "")
-    if category == "Demo assertion":
-        expected, actual = ("My Portfolio", "Portfolio") if "portfolio" in failed_steps[0] else ("Writing Archive", "Archives")
-        error = f'Intentional demo failure. Expected "{expected}", saw "{actual}".'
+    name = published(test.get("name"), f"Scenario {index}")
+    bug = demo_issue(path, name, failed_steps, message) if failed else None
+    if bug:
+        result["demo_issue"], error = bug
+        category = "Bug"
+        guidance = ("The real heading check passed. This demo deliberately expects a different heading. "
+                    "Clear the demo checkbox on a manual run to check only the real heading.")
+    else:
+        category, error, guidance = classify(message) if failed else ("", "", "")
     retry = "has been re-executed and results merged" in message and 'Old status:</span> <span class="fail">' in message
     line = int(test.get("line", 0))
     if not source or line < 1:
         line = None
     return {
         **result,
-        "name": published(test.get("name"), f"Scenario {index}"),
+        "name": name,
         "doc": published(test.findtext("doc")),
         "category": category,
         "error": error,

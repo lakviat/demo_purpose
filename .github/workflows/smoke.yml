@@ -41,4 +41,4 @@ jobs:
       environment: ${{ inputs.environment || 'testing' }}
       test_path: ${{ inputs.test_path || 'tests/' }}
       processes: ${{ inputs.processes || '2' }}
-      demo_failures: ${{ inputs.demo_failures || false }}
+      demo_failures: ${{ github.event_name == 'push' || github.event_name == 'schedule' || inputs.demo_failures }}
