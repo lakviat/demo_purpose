@@ -6,7 +6,7 @@ Five independent checkout scenarios exercise a local HTTP service, SQLite and he
 
 ## Run in a terminal
 
-Start in the repository root with Python 3.12 and Google Chrome installed. Allow internet access for the initial dependency installation and Selenium Manager's first driver setup. Browser Batteries includes the Playwright runtime.
+Start in the repository root with Python 3.12 and Google Chrome installed. Allow internet access for the initial dependency installation. Browser Batteries includes the Playwright runtime.
 
 ```bash
 python3.12 -m venv .venv
@@ -16,12 +16,12 @@ python scripts/run_tests.py
 open results/local/report.html
 ```
 
-The default is `testing`, `smoke`, two Pabot workers. On Windows, activate with `.venv\Scripts\activate` and open the HTML in a browser. For a machine without Chrome, run the three API scenarios with `--tag api` or use the Docker image.
+The default is `testing`, `smoke`, two Pabot workers. On Windows, activate with `.venv\Scripts\activate` and open the HTML in a browser. Use `CHROME_BIN` to select a different Chromium executable, or use the Docker image.
 
 ```bash
 python scripts/run_tests.py --environment staging --tag regression
-python scripts/run_tests.py --environment dev --tag "smokeANDapi" --processes 1
-python scripts/run_tests.py --tag playwright --test-path tests/demo_purposes.robot
+python scripts/run_tests.py --environment dev --tag smoke --processes 1
+python scripts/run_tests.py --tag regression --test-path tests/demo_purposes.robot
 python -m robot -d results/single -v environment:testing -t "Read the notebook catalog" tests
 ```
 
@@ -30,22 +30,23 @@ Each run replaces its own generated output directory. Open `log.html` to inspect
 ## Run in PyCharm
 
 1. Open the repository and select the project interpreter in `.venv`. Install `requirements.txt` in that environment.
-2. Right-click `scripts/run_tests.py` and select **Run**. The script uses the project root even when launched from the scripts directory.
-3. In **Run → Edit Configurations**, set **Parameters** to `--environment testing --tag smoke` or any combination above. Set the working directory to the project root when running the `robot` module directly.
+2. Select **Demo suite** in the run menu and press **Run**. This runs the five cases directly with Robot and saves the logs in `results/ide`.
+3. Select **Current Robot file** when a `.robot` tab is active to run that file. **Smoke** and **Regression** use Pabot and save results in `results/local`. All four configurations use the project interpreter and work without an editor plugin.
+4. For one scenario, run `python -m robot -d results/single -t "Complete checkout in Playwright" tests` or use the same arguments after `robot` in a copy of the Demo suite configuration.
 
 ## Extend the suite
 
 Open [tests/demo_purposes.robot](tests/demo_purposes.robot) for the Gherkin-style scenarios. Robot recognizes Given, When, Then and And as keyword prefixes. Each suite imports one [global resource](resources/global_resource.resource). That resource loads the [environment YAML](config) and exposes all step definitions, page interactions and libraries.
 
-| Scenario | Main verification | Focus tag |
-| --- | --- | --- |
-| Read the notebook catalog | Store, price and stock | `api` |
-| Buy two notebooks | HTTP 201 and a matching $9.00 row in SQLite | `database` |
-| Reject an oversized order | HTTP 409 with unchanged inventory | `api` |
-| Complete checkout | Playwright confirms $13.50 and two remaining notebooks | `playwright` |
-| Prevent overselling | Selenium shows the warning and SQLite stays empty | `selenium` |
+| Scenario | Verification |
+| --- | --- |
+| Read the notebook catalog | Store, price and stock |
+| Buy two notebooks | HTTP 201 and a matching $9.00 row in SQLite |
+| Reject an oversized order | HTTP 409 with unchanged inventory |
+| Complete checkout | Playwright confirms $13.50 and two remaining notebooks |
+| Prevent overselling | Playwright shows the warning and SQLite stays empty |
 
-For an interview task, add a case to the existing suite or create a lowercase `tests/your_suite.robot` with the same resource import and test tags. Keep only the fixture setup and teardown your new scenario needs. Add shared keywords in the resource. Qualify browser keywords as `Browser.Click` or `SeleniumLibrary.Click Element` to avoid ambiguous names.
+For an interview task, add a case to the existing suite or create a lowercase `tests/your_suite.robot` with the same resource import and `[Tags]    smoke    regression` on each case. Keep only the fixture setup and teardown your new scenario needs. Add shared keywords in the resource. Use Robot Framework Browser keywords such as `Browser.Click` for Playwright.
 
 `dev`, `testing` and `staging` are local profiles with distinct store names and timeouts. [The Python fixture](libraries/demo_shop.py) creates a disposable shop for each test. To use a real service, add its base URL to each YAML profile and replace the demo setup with the target connection. Supply secrets through environment variables and keep sensitive values out of logs.
 

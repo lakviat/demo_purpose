@@ -5,7 +5,6 @@ Library           ../libraries/demo_shop.py
 Library           RequestsLibrary
 Library           DatabaseLibrary
 Library           Browser    timeout=${ui_timeout}
-Library           SeleniumLibrary    timeout=${ui_timeout}
 
 *** Variables ***
 ${environment}    testing
@@ -14,13 +13,14 @@ ${browser_launch_timeout}    90s
 
 *** Keywords ***
 Start isolated shop
+    VAR    ${browser_started}    ${False}    scope=TEST
     ${url}    ${path}=    Start Demo Shop    ${store_name}
     VAR    ${shop_url}    ${url}    scope=TEST
     VAR    ${database}    ${path}    scope=TEST
 
 Close isolated shop
     TRY
-        SeleniumLibrary.Close All Browsers
+        IF    $browser_started    Browser.Close Browser
     FINALLY
         Stop Demo Shop
     END
@@ -92,6 +92,7 @@ A shopper visits the shop using Playwright
     ELSE
         Browser.New Browser    chromium    headless=True    channel=chrome    timeout=${browser_launch_timeout}
     END
+    VAR    ${browser_started}    ${True}    scope=TEST
     Browser.New Page    ${shop_url}
 
 The shopper checks out ${quantity} notebooks in Playwright
@@ -101,21 +102,5 @@ The shopper checks out ${quantity} notebooks in Playwright
 The receipt shows an order total of ${amount}
     Browser.Get Text    id=receipt    ==    Order confirmed: ${amount}
 
-A shopper visits the shop using Selenium
-    ${options}=    Evaluate    selenium.webdriver.ChromeOptions()    modules=selenium.webdriver
-    Call Method    ${options}    add_argument    --headless
-    Call Method    ${options}    add_argument    --disable-dev-shm-usage
-    IF    $chrome_path
-        ${options.binary_location}=    Set Variable    ${chrome_path}
-    END
-    IF    '%{DEMO_CONTAINER=false}' == 'true'
-        Call Method    ${options}    add_argument    --no-sandbox
-    END
-    SeleniumLibrary.Open Browser    ${shop_url}    chrome    options=${options}
-
-The shopper checks out ${quantity} notebooks in Selenium
-    SeleniumLibrary.Input Text    id=quantity    ${quantity}
-    SeleniumLibrary.Click Button    id=submit
-
 The shopper sees the stock warning
-    SeleniumLibrary.Wait Until Element Contains    id=receipt    Insufficient stock
+    Browser.Get Text    id=receipt    ==    Insufficient stock
