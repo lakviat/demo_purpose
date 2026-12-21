@@ -270,8 +270,8 @@ def parse_results(xml, repo_url, sha):
         for test in suite.findall("test"):
             entry = scenario(test, source, path if source else None, blob_url, len(tests) + 1)
             entry["source_path"] = path if source else None
-            # Preserve historical links from before the suites added display IDs.
-            title = re.sub(r"^(?:NM|DM)/[0-9]{3} +", "", entry["name"])
+            # Match runs from before numbering and those with the original slash IDs.
+            title = re.sub(r"^(?:NM|DM)[-/][0-9]{3} +", "", entry["name"])
             identity = f"{path if source else ''}::{title}"
             occurrences[identity] += 1
             entry["key"] = f"{identity}::{occurrences[identity]}"
