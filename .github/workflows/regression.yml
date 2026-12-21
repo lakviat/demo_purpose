@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       environment:
+        description: Environment profile
         type: choice
         options: [testing, dev, staging]
         default: testing

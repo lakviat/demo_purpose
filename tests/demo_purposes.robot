@@ -15,6 +15,14 @@ Read the notebook catalog
     Then the product is a notebook priced at 450 cents
     And there are 5 notebooks in stock
 
+Complete checkout in Playwright
+    [Documentation]    Submit a purchase in Chrome and check the receipt and remaining stock.
+    [Tags]    ui    playwright
+    Given a shopper visits the shop using Playwright
+    When the shopper checks out 3 notebooks in Playwright
+    Then the receipt shows an order total of $13.50
+    And there are 2 notebooks in stock
+
 Buy two notebooks and check the order record
     [Documentation]    Verify a successful API purchase against its persisted SQLite row.
     [Tags]    api    database
@@ -30,14 +38,6 @@ Reject an order that exceeds stock
     When the shopper tries to order 6 notebooks
     Then the shop reports insufficient stock
     And there are 5 notebooks in stock
-
-Complete checkout in Playwright
-    [Documentation]    Submit a purchase in Chrome and check the receipt and remaining stock.
-    [Tags]    ui    playwright
-    Given a shopper visits the shop using Playwright
-    When the shopper checks out 3 notebooks in Playwright
-    Then the receipt shows an order total of $13.50
-    And there are 2 notebooks in stock
 
 Prevent overselling in Selenium
     [Documentation]    Check that the browser displays a stock warning and no order is saved.

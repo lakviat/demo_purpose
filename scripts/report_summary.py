@@ -38,7 +38,13 @@ def summary(args):
     counts = suite.statistics
     executed = counts.passed + counts.failed
     rate = f"{counts.passed / executed:.1%}" if executed else "—"
-    elapsed = args.duration if args.duration is not None else suite.elapsed_time.total_seconds()
+    tests = sorted(suite.all_tests, key=lambda test: (not test.failed, test.passed))
+    # Merged suite times can sum work performed in parallel.
+    elapsed = suite.elapsed_time.total_seconds()
+    if tests and all(test.start_time and test.end_time for test in tests):
+        first = min(test.start_time for test in tests)
+        last = max(test.end_time for test in tests)
+        elapsed = (last - first).total_seconds()
     event = os.getenv("GITHUB_EVENT_NAME", "Local")
     trigger = {"schedule": "Scheduled", "workflow_dispatch": "Manual"}.get(event, event)
     branch = os.getenv("GITHUB_REF_NAME")
@@ -48,7 +54,7 @@ def summary(args):
         f"## Robot Framework · {cell(args.tag)} · {cell(args.environment)}",
         f"{run} · {cell(args.test_path)} · {args.shards} {shard_label}",
         "",
-        "| Total | ✅ Passed | ❌ Failed | ⏭️ Skipped | Pass rate (excl. skips) | Duration |",
+        "| Total | ✅ Passed | ❌ Failed | ⏭️ Skipped | Pass rate (excl. skips) | Test duration |",
         "| ---: | ---: | ---: | ---: | ---: | ---: |",
         f"| {counts.total} | {counts.passed} | {counts.failed} | {counts.skipped} "
         f"| **{rate}** | {duration(elapsed)} |",
@@ -70,12 +76,14 @@ def summary(args):
         "| Status | Scenario | Duration | Details |",
         "| --- | --- | ---: | --- |",
     ])
-    tests = sorted(suite.all_tests, key=lambda test: (not test.failed, test.passed))
+    single_suite = len({test.parent.full_name for test in tests}) == 1
     for test in tests[:100]:
-        detail = test.message or test.doc or "—"
+        message = test.message.removeprefix("*HTML* Test added from merged output.")
+        detail = test.doc if test.passed else html.unescape(message.removeprefix("<hr>"))
+        name = test.name if single_suite else test.full_name
         lines.append(
-            f"| {cell(test.status)} | {cell(test.full_name)} | "
-            f"{duration(test.elapsed_time.total_seconds())} | {cell(detail, 400)} |"
+            f"| {cell(test.status)} | {cell(name)} | "
+            f"{duration(test.elapsed_time.total_seconds())} | {cell(detail or test.doc or '—', 400)} |"
         )
     if len(tests) > 100:
         lines.extend(["", f"Showing 100 of {len(tests)} scenarios, failures first."])
@@ -91,7 +99,6 @@ def main():
     parser.add_argument("--tag", default="smoke")
     parser.add_argument("--test-path", default="tests/")
     parser.add_argument("--shards", type=int, default=2)
-    parser.add_argument("--duration", type=float, help="Wall-clock seconds across shards")
     markdown = summary(parser.parse_args())
     if destination := os.getenv("GITHUB_STEP_SUMMARY"):
         with open(destination, "a", encoding="utf-8") as stream:
